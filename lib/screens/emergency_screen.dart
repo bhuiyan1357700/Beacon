@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/sample_shelters.dart';
+import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
 import '../services/shelter_finder.dart';
 import '../theme/app_theme.dart';
@@ -16,9 +17,9 @@ class EmergencyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // TODO(バックエンド)：sampleShelters を本物のデータ（SQLite）に置き換える
+    // 避難所データは ShelterRepository が起動時に読み込んだもの
     // TODO(フロントエンド)：demoLatitude/demoLongitude を GPS の現在地に置き換える
-    final matches = const ShelterFinder(sampleShelters)
+    final matches = ShelterFinder(ShelterRepository.shelters)
         .nearestFor(disasterType, demoLatitude, demoLongitude);
 
     return Theme(

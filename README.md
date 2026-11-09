@@ -34,6 +34,21 @@ flutter test
 
 ---
 
+## 避難所データの更新（バックエンド）
+
+本物の避難所データは、国土地理院の「指定緊急避難場所データ」を変換して使います。
+
+1. [国土地理院のページ](https://www.gsi.go.jp/bousaichiri/hinanbasho.html)から兵庫県のCSVをダウンロード
+2. 変換する（Beaconフォルダで実行）
+   ```bash
+   python tools/convert_shelters.py ダウンロードしたCSV --city 神戸市
+   ```
+3. `assets/data/shelters.json` ができる → アプリを再起動すると本物のデータが使われる
+
+ファイルが無いときは、仮データ（`lib/data/sample_shelters.dart`）で動きます。
+
+---
+
 ## フォルダ構成と担当
 
 ```

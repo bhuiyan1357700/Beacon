@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'data/shelter_repository.dart';
 import 'screens/home_screen.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // 避難所データ（オフラインでも使えるよう、アプリの中に入っている）を読み込む
+  await ShelterRepository.load();
   runApp(const BeaconApp());
 }
 

@@ -20,6 +20,23 @@ class Shelter {
   /// この避難所が対応している災害の種類
   final Set<DisasterType> supportedTypes;
 
+  /// shelters.json の1行 `[id, 名前, 住所, 緯度, 経度, 災害ビット]` から作る。
+  /// 災害ビットは DisasterType の順番（0=洪水 … 7=火山現象）。
+  factory Shelter.fromCompact(List<dynamic> row) {
+    final mask = (row[5] as num).toInt();
+    return Shelter(
+      id: row[0] as String,
+      name: row[1] as String,
+      address: row[2] as String,
+      latitude: (row[3] as num).toDouble(),
+      longitude: (row[4] as num).toDouble(),
+      supportedTypes: {
+        for (final type in DisasterType.values)
+          if (mask & (1 << type.index) != 0) type,
+      },
+    );
+  }
+
   /// [type] の災害のときに、ここへ避難してよいか
   bool supports(DisasterType type) => supportedTypes.contains(type);
 }
