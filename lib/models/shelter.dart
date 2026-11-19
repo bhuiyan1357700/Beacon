@@ -1,4 +1,5 @@
 import 'disaster_type.dart';
+import 'geo_point.dart';
 
 /// 避難所（指定緊急避難場所）1か所分のデータ。
 class Shelter {
@@ -36,6 +37,9 @@ class Shelter {
       },
     );
   }
+
+  /// 避難所の位置
+  GeoPoint get location => GeoPoint(latitude, longitude);
 
   /// [type] の災害のときに、ここへ避難してよいか
   bool supports(DisasterType type) => supportedTypes.contains(type);

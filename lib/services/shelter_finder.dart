@@ -1,6 +1,5 @@
-import 'dart:math' as math;
-
 import '../models/disaster_type.dart';
+import '../models/geo_point.dart';
 import '../models/shelter.dart';
 
 /// 避難所と、現在地からの距離（メートル）のセット
@@ -46,19 +45,8 @@ class ShelterFinder {
     double lng1,
     double lat2,
     double lng2,
-  ) {
-    const earthRadius = 6371000.0;
-    final dLat = _toRadians(lat2 - lat1);
-    final dLng = _toRadians(lng2 - lng1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(_toRadians(lat1)) *
-            math.cos(_toRadians(lat2)) *
-            math.sin(dLng / 2) *
-            math.sin(dLng / 2);
-    return 2 * earthRadius * math.asin(math.sqrt(a));
-  }
-
-  static double _toRadians(double degrees) => degrees * math.pi / 180;
+  ) =>
+      GeoPoint(lat1, lng1).distanceTo(GeoPoint(lat2, lng2));
 }
 
 /// 距離を「350m」「1.2km」の形にする

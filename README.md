@@ -56,9 +56,16 @@ lib/
 ├── main.dart                     アプリの入口
 ├── models/
 │   ├── disaster_type.dart        災害の種類（国土地理院データの8種類）
-│   └── shelter.dart              避難所1か所分のデータ
+│   ├── shelter.dart              避難所1か所分のデータ
+│   ├── geo_point.dart            地図上の1点（緯度・経度）
+│   └── evacuation_route.dart     避難ルート・案内ポイント
 ├── services/
-│   └── shelter_finder.dart       災害の種類で避難所を選び、近い順に並べる（中心機能）
+│   ├── services.dart             画面から使う機能の入口（→ docs/backend_api.md）
+│   ├── shelter_finder.dart       災害の種類で避難所を選び、近い順に並べる（中心機能）
+│   ├── location_service.dart     現在地（GPS）の約束ごと
+│   ├── route_service.dart        ルート計算の約束ごと
+│   ├── guidance.dart             道案内・読み上げる文を作る
+│   └── fakes/                    GPS・ルート計算の仮のもの（本物ができるまで）
 ├── data/
 │   └── sample_shelters.dart      開発用の仮データ → 本物のデータに置き換える
 ├── screens/
@@ -78,6 +85,8 @@ test/                             テスト
 | 避難所データ・ハザードマップの準備 | リサーチ（ひろと、みつき） |
 
 コードの中の `TODO(フロントエンド)` などが、次にやることの目印です。
+
+**フロントエンドの人へ：** 現在地・ルート・音声案内の使い方は [docs/backend_api.md](docs/backend_api.md) にまとめてあります。
 
 ---
 
