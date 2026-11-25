@@ -1,13 +1,22 @@
 import 'package:flutter/material.dart';
 
+import 'data/app_settings.dart';
 import 'data/shelter_repository.dart';
 import 'screens/home_screen.dart';
+import 'services/services.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // 避難所データ（オフラインでも使えるよう、アプリの中に入っている）を読み込む
   await ShelterRepository.load();
+
+  // 音声案内は端末の読み上げエンジンを使う
+  Services.speech = TtsSpeechService();
+  // デモ：GPS がまだ仮なので、ナビを始めたら 8倍速でルートを歩く
+  // （本物の GPS につないだら、この行を消す）
+  Services.simulatedWalkSpeedup = 8;
+
   runApp(const BeaconApp());
 }
 
@@ -16,11 +25,21 @@ class BeaconApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Beacon',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.normal,
-      home: const HomeScreen(),
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) => MaterialApp(
+        title: 'Beacon',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.normal,
+        // 設定画面の「フォントサイズ」をアプリ全体に反映する
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(AppSettings.instance.fontSize.scale),
+          ),
+          child: child!,
+        ),
+        home: const HomeScreen(),
+      ),
     );
   }
 }

@@ -19,12 +19,16 @@ class ShelterRepository {
 
   static List<Shelter> _shelters = sampleShelters;
   static bool _usingSampleData = true;
+  static DateTime? _dataDate;
 
   /// 今使っている避難所の一覧
   static List<Shelter> get shelters => _shelters;
 
   /// 本物のデータが無く、仮データを使っているか
   static bool get usingSampleData => _usingSampleData;
+
+  /// 避難所データを作った日（仮データのときは null）
+  static DateTime? get dataDate => _dataDate;
 
   /// アプリ起動時に1回呼ぶ。失敗しても仮データのまま動く。
   static Future<void> load({AssetBundle? bundle}) async {
@@ -34,6 +38,9 @@ class ShelterRepository {
       if (list.isNotEmpty) {
         _shelters = list;
         _usingSampleData = false;
+        final generated =
+            (jsonDecode(text) as Map<String, dynamic>)['generated'];
+        _dataDate = generated is String ? DateTime.tryParse(generated) : null;
       }
     } catch (_) {
       // データファイルがまだ無い・壊れている → 仮データのまま

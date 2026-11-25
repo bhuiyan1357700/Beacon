@@ -28,18 +28,18 @@ void main() {
   testWidgets('オフライン準備OKの表示がある', (tester) async {
     await pumpScreen(tester, const HomeScreen());
     expect(find.textContaining('オフライン準備OK'), findsOneWidget);
-  }, skip: true);
+  });
 
   testWidgets('最寄りの避難所カードと「ここまで案内」ボタンがある', (tester) async {
     await pumpScreen(tester, const HomeScreen());
     expect(find.textContaining('最寄りの避難所'), findsOneWidget);
     expect(find.text('ここまで案内'), findsOneWidget);
-  }, skip: true);
+  });
 
   testWidgets('「今すぐ避難する」ボタンがある', (tester) async {
     await pumpScreen(tester, const HomeScreen());
     expect(find.text('今すぐ避難する'), findsOneWidget);
-  }, skip: true);
+  });
 
   testWidgets('下メニューに ホーム・体験・設定 がある', (tester) async {
     await pumpScreen(tester, const HomeScreen());
@@ -47,12 +47,12 @@ void main() {
     for (final label in ['ホーム', '体験', '設定']) {
       expect(find.text(label), findsOneWidget);
     }
-  }, skip: true);
+  });
 
   testWidgets('「今すぐ避難する」を押すと災害を選ぶ画面になる', (tester) async {
     await pumpScreen(tester, const HomeScreen());
     await tester.tap(find.text('今すぐ避難する'));
     await tester.pumpAndSettle();
     expect(find.text('災害を選ぶ'), findsOneWidget);
-  }, skip: true);
+  });
 }

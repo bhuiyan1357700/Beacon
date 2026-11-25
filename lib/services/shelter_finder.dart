@@ -1,4 +1,5 @@
 import '../models/disaster_type.dart';
+import '../models/evacuation_route.dart';
 import '../models/geo_point.dart';
 import '../models/shelter.dart';
 
@@ -54,3 +55,15 @@ String formatDistance(double meters) {
   if (meters < 1000) return '${meters.round()}m';
   return '${(meters / 1000).toStringAsFixed(1)}km';
 }
+
+/// 時間を「5分」「1時間23分」の形にする（1分未満は切り上げて1分）
+String formatDuration(Duration duration) {
+  final minutes = (duration.inSeconds / 60).ceil();
+  if (minutes < 60) return '$minutes分';
+  return '${minutes ~/ 60}時間${minutes % 60}分';
+}
+
+/// 歩いて何分かを「徒歩5分」の形にする
+String formatWalkTime(double meters) => '徒歩${formatDuration(
+      Duration(seconds: (meters / evacuationWalkingSpeed).round()),
+    )}';
