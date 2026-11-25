@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 地図の絵（国土地理院タイル）を読むため。読んだ絵は保存し、電波が無くても使う -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="beacon"
         android:name="${applicationName}"

@@ -1,17 +1,26 @@
+import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../models/geo_point.dart';
 import '../theme/app_colors.dart';
 import 'app_icon.dart';
 
-/// 簡易の地図：現在地・避難所のピン・ルートを、本物の緯度経度の位置関係で描く。
+/// 地図：国土地理院の「淡色地図」の上に、現在地・避難所のピン・ルートを描く。
 ///
-/// 道や建物は描かない。オフライン地図（MapLibre＋地図データ）ができたら
-/// この部品を置き換える。呼び出す側（画面）のコードは変えなくてよいように、
-/// 渡すものは「点」と「線」だけにしてある。
-class BeaconMap extends StatelessWidget {
+/// - 地図の絵（タイル）はネットから読み、端末に保存する。
+///   一度見た場所は、電波が無くても表示できる（[BeaconMap.setUpOfflineCache]）。
+/// - 一度も見ていない場所で電波が無いときは、背景だけ（ピンとルートは出る）。
+/// - 中間報告会のあとで、最初から完全にオフラインで使える地図（MapLibre＋
+///   アプリに入れた神戸の地図データ）に置き換える予定。画面のコードは変えなくてよいように、
+///   渡すものは「点」と「線」だけにしてある。
+class BeaconMap extends StatefulWidget {
   const BeaconMap({
     super.key,
     this.position,
@@ -39,164 +48,184 @@ class BeaconMap extends StatelessWidget {
   /// 現在地ボタンを押したとき。null ならボタンを出さない。
   final VoidCallback? onLocate;
 
+  /// 地図の絵を読むか。テストではネットに出ないように false にする。
+  static bool showTiles = true;
+
+  /// 国土地理院タイル（淡色地図）。利用には「出典：国土地理院」の表示が必要。
+  /// https://maps.gsi.go.jp/development/ichiran.html
+  static const tileUrl =
+      'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png';
+
+  /// 何も無いときに映す場所（三宮駅付近）
+  static const _kobe = LatLng(34.6946, 135.1955);
+
+  /// アプリ起動時に1回呼ぶ：地図の絵を、消えない場所に1年分保存する設定。
+  ///
+  /// 標準の保存先は OS が勝手に消すことがあり、また「古くなった」絵は
+  /// 電波が無いと表示されないため、避難アプリでは長く・消えない場所に保存する。
+  static Future<void> setUpOfflineCache() async {
+    if (kIsWeb) return;
+    try {
+      final dir = await getApplicationSupportDirectory();
+      BuiltInMapCachingProvider.getOrCreateInstance(
+        cacheDirectory: p.join(dir.path, 'map_tiles'),
+        maxCacheSize: 300 * 1024 * 1024, // 300MB まで
+        overrideFreshAge: const Duration(days: 365),
+      );
+    } on FileSystemException {
+      // 保存できなくても、地図はネットから表示できる
+    }
+  }
+
+  @override
+  State<BeaconMap> createState() => _BeaconMapState();
+}
+
+class _BeaconMapState extends State<BeaconMap> {
+  final _controller = MapController();
+  bool _ready = false;
+
+  static LatLng _ll(GeoPoint g) => LatLng(g.latitude, g.longitude);
+
+  /// 画面に入れたい点（ピン・ルート・現在地）
+  List<LatLng> get _focus => [
+    if (widget.position case final p?) _ll(p),
+    ...widget.pins.map(_ll),
+    ...widget.route.map(_ll),
+  ];
+
+  CameraFit? get _fit {
+    final points = _focus;
+    if (points.isEmpty) return null;
+    // 自動で寄せるのはズーム15まで。
+    // 高精細な画面では1段細かいタイル（16）を使うので、文字がちょうどよい大きさになる。
+    // （国土地理院の淡色地図は 17・18 で文字がとても大きくなる）
+    return CameraFit.coordinates(
+      coordinates: points,
+      padding: const EdgeInsets.fromLTRB(40, 56, 40, 40),
+      maxZoom: 15,
+    );
+  }
+
+  @override
+  void didUpdateWidget(BeaconMap old) {
+    super.didUpdateWidget(old);
+    // ピン・ルートが変わったとき（災害を切り替えた・ルートを作り直した）、
+    // または現在地が初めて分かったときだけ、地図を合わせ直す。
+    // 歩いて現在地が動くだけなら、利用者が動かした地図をそのままにする。
+    final changed =
+        !listEquals(old.pins, widget.pins) ||
+        !listEquals(old.route, widget.route) ||
+        (old.position == null && widget.position != null);
+    final fit = _fit;
+    if (changed && _ready && fit != null) _controller.fitCamera(fit);
+  }
+
+  void _locate() {
+    final position = widget.position;
+    if (position != null && _ready) {
+      _controller.move(_ll(position), math.max(_controller.camera.zoom, 14.5));
+    }
+    widget.onLocate?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final all = [
-      ?position,
-      ...pins,
-      ...route,
-      for (final r in alternativeRoutes) ...r,
-    ];
-    return ColoredBox(
-      color: AppColors.mapBackground,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final projection = _Projection.fit(all, box.biggest);
-          Offset at(GeoPoint p) => projection.toScreen(p);
-          return Stack(
-            clipBehavior: Clip.hardEdge,
-            children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _RoutePainter(
-                    route: [for (final p in route) at(p)],
-                    alternatives: [
-                      for (final r in alternativeRoutes) [for (final p in r) at(p)],
-                    ],
-                    color: routeColor,
-                  ),
-                ),
+    final position = widget.position;
+    return Stack(
+      children: [
+        FlutterMap(
+          mapController: _controller,
+          options: MapOptions(
+            initialCenter: BeaconMap._kobe,
+            initialZoom: 14,
+            initialCameraFit: _fit,
+            minZoom: 5,
+            maxZoom: 18,
+            backgroundColor: AppColors.mapBackground,
+            // 回転はしない（北が上のまま。迷わないように）
+            interactionOptions: const InteractionOptions(
+              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+            ),
+            onMapReady: () => _ready = true,
+          ),
+          children: [
+            if (BeaconMap.showTiles)
+              TileLayer(
+                urlTemplate: BeaconMap.tileUrl,
+                userAgentPackageName: 'jp.bbc.beacon',
+                minNativeZoom: 5,
+                maxNativeZoom: 18,
+                // 国土地理院タイルは高解像度版が無いので、高精細な画面では
+                // 1段細かいタイルを半分の大きさで並べる（文字がぼやけず、大きすぎない）
+                retinaMode: RetinaMode.isHighDensity(context),
               ),
-              for (final pin in pins)
-                Positioned(
-                  left: at(pin).dx - AppIcon.shelterPin.width / 2,
-                  top: at(pin).dy - AppIcon.shelterPin.height,
-                  child: AppIcon.shelterPin.build(),
-                ),
-              if (position != null)
-                Positioned(
-                  left: at(position!).dx - AppIcon.currentLocation.width / 2,
-                  top: at(position!).dy - AppIcon.currentLocation.height / 2,
-                  child: AppIcon.currentLocation.build(),
-                ),
-              if (onLocate != null)
-                Positioned(
-                  right: 12,
-                  bottom: 12,
-                  child: Semantics(
-                    button: true,
-                    label: '現在地',
-                    child: GestureDetector(
-                      onTap: onLocate,
-                      child: AppIcon.locateButton.build(),
-                    ),
+            PolylineLayer(
+              polylines: [
+                for (final alt in widget.alternativeRoutes)
+                  Polyline(
+                    points: alt.map(_ll).toList(),
+                    strokeWidth: 5,
+                    color: AppColors.textMuted.withValues(alpha: 0.7),
                   ),
-                ),
-              const Positioned(
-                left: 10,
-                top: 8,
-                child: Text(
-                  '簡易表示',
-                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-                ),
+                if (widget.route.length >= 2)
+                  Polyline(
+                    points: widget.route.map(_ll).toList(),
+                    strokeWidth: 6,
+                    color: widget.routeColor,
+                    borderStrokeWidth: 2,
+                    borderColor: Colors.white,
+                  ),
+              ],
+            ),
+            MarkerLayer(
+              markers: [
+                for (final pin in widget.pins)
+                  Marker(
+                    point: _ll(pin),
+                    width: AppIcon.shelterPin.width,
+                    height: AppIcon.shelterPin.height,
+                    alignment: Alignment.topCenter, // ピンの先が場所を指す
+                    child: AppIcon.shelterPin.build(),
+                  ),
+                if (position != null)
+                  Marker(
+                    point: _ll(position),
+                    width: AppIcon.currentLocation.width,
+                    height: AppIcon.currentLocation.height,
+                    child: AppIcon.currentLocation.build(),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        if (widget.onLocate != null)
+          Positioned(
+            right: 12,
+            bottom: 28,
+            child: Semantics(
+              button: true,
+              label: '現在地',
+              child: GestureDetector(
+                onTap: _locate,
+                child: AppIcon.locateButton.build(),
               ),
-            ],
-          );
-        },
-      ),
+            ),
+          ),
+        // 国土地理院タイルの利用条件：出典の表示
+        Positioned(
+          left: 0,
+          bottom: 0,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            color: Colors.white.withValues(alpha: 0.75),
+            child: const Text(
+              '出典：国土地理院',
+              style: TextStyle(fontSize: 10, color: AppColors.textSub),
+            ),
+          ),
+        ),
+      ],
     );
   }
-}
-
-/// 緯度経度 → 画面の座標。全部の点がおさまるように縮尺を決める。
-class _Projection {
-  _Projection(this._scale, this._offset, this._cosLat);
-
-  factory _Projection.fit(List<GeoPoint> points, Size size) {
-    if (points.isEmpty || size.isEmpty) return _Projection(1, Offset.zero, 1);
-    var minLat = points.first.latitude, maxLat = minLat;
-    var minLng = points.first.longitude, maxLng = minLng;
-    for (final p in points) {
-      minLat = math.min(minLat, p.latitude);
-      maxLat = math.max(maxLat, p.latitude);
-      minLng = math.min(minLng, p.longitude);
-      maxLng = math.max(maxLng, p.longitude);
-    }
-    final cosLat = math.cos((minLat + maxLat) / 2 * math.pi / 180);
-    // 少なくとも約400m四方は見せる（点が1つでも寄りすぎないように）
-    const minSpan = 0.004;
-    final spanX = math.max((maxLng - minLng) * cosLat, minSpan);
-    final spanY = math.max(maxLat - minLat, minSpan);
-    // ピンやボタンが切れないよう、まわりに余白をとる
-    const pad = 48.0;
-    final scale = math.min(
-      (size.width - pad * 2) / spanX,
-      (size.height - pad * 2) / spanY,
-    );
-    final centerX = (minLng + maxLng) / 2 * cosLat;
-    final centerY = (minLat + maxLat) / 2;
-    final offset = Offset(
-      size.width / 2 - centerX * scale,
-      size.height / 2 + centerY * scale,
-    );
-    return _Projection(scale, offset, cosLat);
-  }
-
-  final double _scale;
-  final Offset _offset;
-  final double _cosLat;
-
-  Offset toScreen(GeoPoint p) => Offset(
-        _offset.dx + p.longitude * _cosLat * _scale,
-        _offset.dy - p.latitude * _scale,
-      );
-}
-
-class _RoutePainter extends CustomPainter {
-  _RoutePainter({
-    required this.route,
-    required this.alternatives,
-    required this.color,
-  });
-
-  final List<Offset> route;
-  final List<List<Offset>> alternatives;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // うすい格子（地図らしく見せるため。道ではない）
-    final grid = Paint()
-      ..color = Colors.white.withValues(alpha: 0.6)
-      ..strokeWidth = 1;
-    for (var x = 0.0; x < size.width; x += 40) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-    for (var y = 0.0; y < size.height; y += 40) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-
-    void line(List<Offset> pts, Paint paint) {
-      if (pts.length < 2) return;
-      final path = Path()..moveTo(pts.first.dx, pts.first.dy);
-      for (final p in pts.skip(1)) {
-        path.lineTo(p.dx, p.dy);
-      }
-      canvas.drawPath(path, paint);
-    }
-
-    final base = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    for (final alt in alternatives) {
-      line(alt, base..color = AppColors.textMuted.withValues(alpha: 0.6)..strokeWidth = 5);
-    }
-    line(route, base..color = Colors.white..strokeWidth = 10);
-    line(route, base..color = color..strokeWidth = 6);
-  }
-
-  @override
-  bool shouldRepaint(_RoutePainter old) =>
-      old.route != route || old.alternatives != alternatives || old.color != color;
 }

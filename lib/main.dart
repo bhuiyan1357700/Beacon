@@ -5,11 +5,14 @@ import 'data/shelter_repository.dart';
 import 'screens/home_screen.dart';
 import 'services/services.dart';
 import 'theme/app_theme.dart';
+import 'widgets/beacon_map.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // 避難所データ（オフラインでも使えるよう、アプリの中に入っている）を読み込む
   await ShelterRepository.load();
+  // 地図の絵を端末に保存して、一度見た場所は電波が無くても出せるようにする
+  await BeaconMap.setUpOfflineCache();
 
   // 音声案内は端末の読み上げエンジンを使う
   Services.speech = TtsSpeechService();
