@@ -8,6 +8,7 @@ import '../services/shelter_finder.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/beacon_map.dart';
+import '../widgets/notice_box.dart';
 import 'arrival_screen.dart';
 
 /// 避難所までの道案内画面。Figma「ナビ v2」。
@@ -124,9 +125,21 @@ class _NavigationScreenState extends State<NavigationScreen> {
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => ArrivalScreen(shelter: widget.match.shelter),
+        builder: (_) => ArrivalScreen(
+          shelter: widget.match.shelter,
+          disasterType: widget.disasterType,
+        ),
       ),
     );
+  }
+
+  /// この災害で注意して使う避難所なら、その理由（神戸市データの備考）
+  String? get _shelterCaution {
+    final shelter = widget.match.shelter;
+    if (!shelter.needsCautionFor(widget.disasterType)) return null;
+    return shelter.note.isEmpty
+        ? '${widget.disasterType.shortLabel}のときは注意して利用してください'
+        : shelter.note;
   }
 
   /// デモ：仮の位置情報のときは、ルートに沿って自動で歩く
@@ -154,7 +167,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
   Widget build(BuildContext context) {
     final plan = _plan;
     final update = _update;
-    final remaining = update?.remainingDistanceMeters ??
+    final remaining =
+        update?.remainingDistanceMeters ??
         plan?.main.distanceMeters ??
         widget.match.distanceMeters;
 
@@ -166,8 +180,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
             color: widget.disasterType.color,
             shelterName: widget.match.shelter.name,
             step: update?.nextStep ?? _firstTurn(plan),
-            distanceToStep: update?.distanceToNextStepMeters ??
-                _firstTurnDistance(plan),
+            distanceToStep:
+                update?.distanceToNextStepMeters ?? _firstTurnDistance(plan),
             message: _error ?? (plan == null ? 'ルートを計算しています…' : null),
           ),
           Expanded(
@@ -179,7 +193,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
                     pins: [widget.match.shelter.location],
                     route: plan?.main.points ?? const [],
                     alternativeRoutes: [
-                      for (final r in plan?.alternatives ?? const <EvacuationRoute>[])
+                      for (final r
+                          in plan?.alternatives ?? const <EvacuationRoute>[])
                         r.points,
                     ],
                     routeColor: widget.disasterType.color,
@@ -190,15 +205,24 @@ class _NavigationScreenState extends State<NavigationScreen> {
                     left: 16,
                     right: 16,
                     top: 12,
-                    child: _Notice('ルートから外れています。ルートを作り直しています'),
+                    child: NoticeBox.caution('ルートから外れています。ルートを作り直しています'),
                   ),
-                if (plan != null && plan.main.warnings.isNotEmpty)
-                  Positioned(
-                    left: 16,
-                    right: 16,
-                    bottom: 12,
-                    child: _Notice(plan.main.warnings.join('\n')),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 12,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_shelterCaution != null)
+                        NoticeBox.caution(_shelterCaution!),
+                      if (plan != null && plan.main.warnings.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        NoticeBox.info(plan.main.warnings.join('\n')),
+                      ],
+                    ],
                   ),
+                ),
               ],
             ),
           ),
@@ -238,14 +262,14 @@ class _TurnPanel extends StatelessWidget {
   final String? message;
 
   static IconData _icon(Maneuver m) => switch (m) {
-        Maneuver.depart => Icons.straight,
-        Maneuver.slightLeft => Icons.turn_slight_left,
-        Maneuver.left => Icons.turn_left,
-        Maneuver.slightRight => Icons.turn_slight_right,
-        Maneuver.right => Icons.turn_right,
-        Maneuver.uTurn => Icons.u_turn_left,
-        Maneuver.arrive => Icons.flag,
-      };
+    Maneuver.depart => Icons.straight,
+    Maneuver.slightLeft => Icons.turn_slight_left,
+    Maneuver.left => Icons.turn_left,
+    Maneuver.slightRight => Icons.turn_slight_right,
+    Maneuver.right => Icons.turn_right,
+    Maneuver.uTurn => Icons.u_turn_left,
+    Maneuver.arrive => Icons.flag,
+  };
 
   /// 「50m先」：10m単位に丸める
   static String _ahead(double meters) {
@@ -298,12 +322,18 @@ class _TurnPanel extends StatelessWidget {
                       children: [
                         Text(
                           _ahead(d),
-                          style: white.copyWith(fontSize: 43, letterSpacing: 4.3),
+                          style: white.copyWith(
+                            fontSize: 43,
+                            letterSpacing: 4.3,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Text(
                           s.maneuver.label,
-                          style: white.copyWith(fontSize: 32, letterSpacing: 3.2),
+                          style: white.copyWith(
+                            fontSize: 32,
+                            letterSpacing: 3.2,
+                          ),
                         ),
                       ],
                     ),
@@ -366,11 +396,11 @@ class _BottomSheet extends StatelessWidget {
       fontSize: 16,
       letterSpacing: 2.4,
     );
-    final remainingTime =
-        Duration(seconds: (remainingMeters / evacuationWalkingSpeed).round());
+    final remainingTime = Duration(
+      seconds: (remainingMeters / evacuationWalkingSpeed).round(),
+    );
     final eta = DateTime.now().add(remainingTime);
-    final etaText =
-        '${eta.hour}:${eta.minute.toString().padLeft(2, '0')}';
+    final etaText = '${eta.hour}:${eta.minute.toString().padLeft(2, '0')}';
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -411,8 +441,10 @@ class _BottomSheet extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text('残り ${formatDistance(remainingMeters)}',
-                          style: grey),
+                      child: Text(
+                        '残り ${formatDistance(remainingMeters)}',
+                        style: grey,
+                      ),
                     ),
                     Expanded(child: Text('到着予定 $etaText', style: grey)),
                   ],
@@ -435,7 +467,10 @@ class _BottomSheet extends StatelessWidget {
                     children: [
                       Text(
                         muted ? '音声案内 OFF' : '音声案内 ON',
-                        style: const TextStyle(fontSize: 16, letterSpacing: 1.6),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          letterSpacing: 1.6,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -493,26 +528,6 @@ class _BottomSheet extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// 地図の上に出すお知らせ
-class _Notice extends StatelessWidget {
-  const _Notice(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF4D6),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE6C36A)),
-      ),
-      child: Text(text, style: const TextStyle(fontSize: 13)),
     );
   }
 }

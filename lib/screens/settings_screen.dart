@@ -15,16 +15,25 @@ import '../widgets/bottom_nav.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  static const _wards = ['灘区', '東灘区', '西区', '北区', '中央区', '長田区', '須磨区', '垂水区'];
+  // 神戸市の9区（避難所データもこの9区）
+  static const _wards = [
+    '東灘区',
+    '灘区',
+    '中央区',
+    '兵庫区',
+    '北区',
+    '長田区',
+    '須磨区',
+    '垂水区',
+    '西区',
+  ];
 
   void _updateData(BuildContext context) {
-    final date = ShelterRepository.dataDate;
     final status = ShelterRepository.usingSampleData
         ? '今は仮のデータで動いています。'
-        : '避難所データは ${date?.year}/${date?.month}/${date?.day} のものです。';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$status ネットからの更新は準備中です。')),
-    );
+        : '避難所データは${ShelterRepository.dataLabel ?? ''}です。';
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('$status ネットからの更新は準備中です。')));
   }
 
   @override
@@ -61,9 +70,18 @@ class SettingsScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text('最小', style: TextStyle(fontSize: 13, letterSpacing: 3.9)),
-                        Text('標準', style: TextStyle(fontSize: 20, letterSpacing: 6)),
-                        Text('最大', style: TextStyle(fontSize: 32, letterSpacing: 9.6)),
+                        Text(
+                          '最小',
+                          style: TextStyle(fontSize: 13, letterSpacing: 3.9),
+                        ),
+                        Text(
+                          '標準',
+                          style: TextStyle(fontSize: 20, letterSpacing: 6),
+                        ),
+                        Text(
+                          '最大',
+                          style: TextStyle(fontSize: 32, letterSpacing: 9.6),
+                        ),
                       ],
                     ),
                   ),
@@ -97,14 +115,20 @@ class SettingsScreen extends StatelessWidget {
                       child: DropdownButton<AppLanguage>(
                         value: settings.language,
                         isExpanded: true,
-                        icon: const Icon(Icons.arrow_drop_down, color: Colors.black),
+                        icon: const Icon(
+                          Icons.arrow_drop_down,
+                          color: Colors.black,
+                        ),
                         items: [
                           for (final lang in AppLanguage.values)
                             DropdownMenuItem(
                               value: lang,
                               child: Text(
                                 lang.label,
-                                style: const TextStyle(fontSize: 18, letterSpacing: 2),
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  letterSpacing: 2,
+                                ),
                               ),
                             ),
                         ],
@@ -126,7 +150,9 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   Center(
                     child: FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.safe),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.safe,
+                      ),
                       onPressed: () => _updateData(context),
                       child: const Text('最新データを取得'),
                     ),
@@ -146,7 +172,13 @@ class SettingsScreen extends StatelessWidget {
                       children: [
                         const Row(
                           children: [
-                            Text('神戸市', style: TextStyle(fontSize: 16, letterSpacing: 1.6)),
+                            Text(
+                              '神戸市',
+                              style: TextStyle(
+                                fontSize: 16,
+                                letterSpacing: 1.6,
+                              ),
+                            ),
                             Icon(Icons.expand_more, size: 20),
                           ],
                         ),
@@ -159,12 +191,27 @@ class SettingsScreen extends StatelessWidget {
                               for (final ward in _wards)
                                 Text(
                                   ward,
-                                  style: const TextStyle(fontSize: 16, letterSpacing: 1.6),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    letterSpacing: 1.6,
+                                  ),
                                 ),
                             ],
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    ShelterRepository.usingSampleData
+                        ? '避難所：仮データ（実在しません）'
+                        : '避難所の出典：${ShelterRepository.source ?? ''}'
+                              '${ShelterRepository.dataLabel == null ? '' : '（${ShelterRepository.dataLabel}）'}'
+                              '\n${ShelterRepository.shelters.length}か所',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSub,
                     ),
                   ),
                 ],
@@ -210,9 +257,9 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(0, 10, 0, 12),
-        child: Text(text, style: const TextStyle(fontSize: 20, letterSpacing: 6)),
-      );
+    padding: const EdgeInsets.fromLTRB(0, 10, 0, 12),
+    child: Text(text, style: const TextStyle(fontSize: 20, letterSpacing: 6)),
+  );
 }
 
 class _Label extends StatelessWidget {
@@ -234,11 +281,11 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-        decoration: BoxDecoration(
-          color: AppColors.panel,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: child,
-      );
+    padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+    decoration: BoxDecoration(
+      color: AppColors.panel,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: child,
+  );
 }

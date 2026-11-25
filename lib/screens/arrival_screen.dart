@@ -1,25 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
 import '../models/shelter.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/dashed_border.dart';
+import '../widgets/notice_box.dart';
 import 'home_screen.dart';
 
 /// 到着画面。Figma「到着 v2」。ナビで避難所に着いたら開く。
 class ArrivalScreen extends StatelessWidget {
-  const ArrivalScreen({super.key, required this.shelter});
+  const ArrivalScreen({super.key, required this.shelter, this.disasterType});
 
   final Shelter shelter;
 
+  /// どの災害で避難してきたか（注意事項を出すため）。分からなければ null。
+  final DisasterType? disasterType;
+
   @override
   Widget build(BuildContext context) {
+    // 「〜に対応」には、データで指定されている災害だけを出す
+    // （地震など、指定が無くアプリで推定した災害は出さない）
     final supported = [
       for (final type in DisasterType.displayOrder)
-        if (shelter.supports(type)) type.shortLabel,
+        if (shelter.supports(type) && ShelterRepository.typeNote(type) == null)
+          type.shortLabel,
     ].join('・');
+    final type = disasterType;
+    final caution = type != null && shelter.needsCautionFor(type)
+        ? (shelter.note.isEmpty
+              ? '${type.shortLabel}のときは注意して利用してください'
+              : shelter.note)
+        : null;
 
     // ヘッダーが無い明るい画面なので、上の時計などを黒い文字にする
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -87,6 +101,10 @@ class ArrivalScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (caution != null) ...[
+                  const SizedBox(height: 12),
+                  NoticeBox.caution(caution),
+                ],
                 const Spacer(flex: 3),
                 // 中間報告会のあとで作る機能。今は押せない。
                 const DashedBorder(

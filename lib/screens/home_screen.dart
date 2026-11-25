@@ -7,6 +7,7 @@ import '../services/shelter_finder.dart';
 import '../theme/app_colors.dart';
 import '../widgets/beacon_map.dart';
 import '../widgets/bottom_nav.dart';
+import '../widgets/notice_box.dart';
 import 'disaster_select_screen.dart';
 import 'navigation_screen.dart';
 
@@ -195,10 +196,11 @@ class _OfflineStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = ShelterRepository.dataDate;
+    final label = ShelterRepository.dataLabel;
     final detail = ShelterRepository.usingSampleData
         ? '神戸市 ・ 仮データ'
-        : '神戸市 ・ ${date == null ? '' : '${date.month}/${date.day} '}更新';
+        : '神戸市 ・ ${ShelterRepository.shelters.length}か所'
+              '${label == null ? '' : ' ・ $label'}';
     return Wrap(
       spacing: 10,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -288,59 +290,77 @@ class _NearestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = match;
+    final typeNote = ShelterRepository.typeNote(type);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '最寄りの避難所（${type.shortLabel}）',
-                  style: const TextStyle(
-                    color: AppColors.textSub,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  m?.shelter.name ?? '対応する避難所が見つかりません',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.text,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (m != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    '${formatDistance(m.distanceMeters)} ・ '
-                    '${formatWalkTime(m.distanceMeters)}',
-                    style: const TextStyle(
-                      color: AppColors.textSub,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ],
+          _summary(m),
+          if (m != null && m.caution) ...[
+            const SizedBox(height: 10),
+            NoticeBox.caution(
+              m.shelter.note.isEmpty
+                  ? '${type.shortLabel}のときは注意して利用してください'
+                  : m.shelter.note,
             ),
-          ),
-          if (m != null) ...[
-            const SizedBox(width: 12),
-            FilledButton(
-              onPressed: () => onGuide(m),
-              child: const Text('ここまで案内'),
-            ),
+          ],
+          if (typeNote != null) ...[
+            const SizedBox(height: 10),
+            NoticeBox.info(typeNote),
           ],
         ],
       ),
+    );
+  }
+
+  Widget _summary(ShelterMatch? m) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '最寄りの避難所（${type.shortLabel}）',
+                style: const TextStyle(color: AppColors.textSub, fontSize: 12),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                m?.shelter.name ?? '対応する避難所が見つかりません',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.text,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (m != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  '${formatDistance(m.distanceMeters)} ・ '
+                  '${formatWalkTime(m.distanceMeters)}',
+                  style: const TextStyle(
+                    color: AppColors.textSub,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (m != null) ...[
+          const SizedBox(width: 12),
+          FilledButton(
+            onPressed: () => onGuide(m),
+            child: const Text('ここまで案内'),
+          ),
+        ],
+      ],
     );
   }
 }

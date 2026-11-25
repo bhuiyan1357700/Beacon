@@ -1,16 +1,23 @@
-"""国土地理院「指定緊急避難場所データ」(CSV) を Beacon 用の JSON に変換する。
+"""避難場所のデータを Beacon 用の JSON（assets/data/shelters.json）に変換する。
 
-使い方（PowerShell）:
-    python tools/convert_shelters.py ダウンロードしたCSV --city 神戸市
+2種類のデータに対応:
 
-  --city を付けると、住所にその文字を含む避難所だけを出力する（付けなければ全部）。
-  CSV は複数指定できる（例：兵庫県のファイルと大阪府のファイル）。
-  出力先: assets/data/shelters.json
+1. 神戸市「緊急避難場所・避難所一覧」(Excel .xlsx)  ← 今アプリに入っているのはこれ
+     https://www.city.kobe.lg.jp/a70034/bosai/prevention/evacuation.html
+     python tools/convert_shelters.py 20260501164727.xlsx --as-of 2026-04
+
+2. 国土地理院「指定緊急避難場所データ」(CSV)
+     python tools/convert_shelters.py ダウンロードしたCSV --city 神戸市
 
 出力の形（サイズを小さくするため配列で保存）:
-    {"version": 1, "source": ..., "shelters": [[id, 名前, 住所, 緯度, 経度, 災害ビット], ...]}
+    {"version": 2, "source": ..., "dataAsOf": "2026-04", "generated": ...,
+     "typeNotes": {"3": "…"},
+     "shelters": [[id, 名前, 住所, 緯度, 経度, 災害ビット, 注意ビット, 備考], ...]}
+
   災害ビットは lib/models/disaster_type.dart の順番と同じ:
     0 洪水 / 1 土砂災害 / 2 高潮 / 3 地震 / 4 津波 / 5 大規模な火事 / 6 内水氾濫 / 7 火山現象
+  注意ビット: 使えるが注意がある災害（神戸市のデータの「△」）。災害ビットにも含まれる。
+  typeNotes: データに無い災害を、どう決めたかの説明（画面に出す）。キーは災害ビットの番号。
 """
 
 from __future__ import annotations
@@ -18,25 +25,155 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
+import xml.etree.ElementTree as ET
+import zipfile
 from datetime import date
 from pathlib import Path
 
-# CSV の列名に含まれる言葉 → 災害ビットの番号（disaster_type.dart と同じ順番）
-DISASTER_KEYWORDS = [
-    ("洪水", 0),
-    ("崖崩れ", 1),
-    ("高潮", 2),
-    ("地震", 3),
-    ("津波", 4),
-    ("火事", 5),
-    ("内水", 6),
-    ("火山", 7),
+FLOOD, LANDSLIDE, STORM_SURGE, EARTHQUAKE, TSUNAMI, FIRE, INLAND_FLOOD, VOLCANO = range(8)
+NAMES = ["洪水", "土砂災害", "高潮", "地震", "津波", "大規模な火事", "内水氾濫", "火山現象"]
+
+# ---------------------------------------------------------------------------
+# 1. 神戸市の Excel
+# ---------------------------------------------------------------------------
+
+# 神戸市が指定している4つの災害（列名 → 災害ビット）
+KOBE_COLUMNS = {"土砂災害": LANDSLIDE, "洪水": FLOOD, "津波": TSUNAMI, "大火事": FIRE}
+YES = {"○", "〇", "◯"}
+CAUTION = {"△"}  # 使えるが注意あり（備考に理由）
+# ×・－・空欄 は「その災害では使えない」
+
+# 神戸市は上の4つの災害ごとに指定していて、それ以外の災害の指定はデータに無い。
+# アプリでは次のように決める（決め方は画面にも出す）。
+KOBE_TYPE_NOTES = {
+    EARTHQUAKE: "神戸市は地震で緊急避難場所を分けていないため、すべての緊急避難場所を表示しています。揺れがおさまってから移動してください。",
+    INLAND_FLOOD: "内水氾濫は、神戸市の「洪水」の指定で判断しています。",
+    STORM_SURGE: "高潮は、神戸市の「津波」の指定で判断しています。",
+    VOLCANO: "神戸市には、火山現象の緊急避難場所の指定はありません。",
+}
+
+_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+
+
+def read_xlsx(path: Path) -> list[list[str]]:
+    """Excel の最初のシートを、文字列の表として読む（追加のライブラリ不要）。"""
+    with zipfile.ZipFile(path) as z:
+        shared = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            for si in ET.fromstring(z.read("xl/sharedStrings.xml")).iter(f"{_NS}si"):
+                shared.append("".join(t.text or "" for t in si.iter(f"{_NS}t")))
+        sheet = sorted(n for n in z.namelist() if n.startswith("xl/worksheets/sheet"))[0]
+        rows = []
+        for r in ET.fromstring(z.read(sheet)).iter(f"{_NS}row"):
+            cells: dict[int, str] = {}
+            for c in r.iter(f"{_NS}c"):
+                col = 0
+                for ch in re.match(r"[A-Z]+", c.get("r")).group():
+                    col = col * 26 + ord(ch) - 64
+                kind = c.get("t")
+                if kind == "inlineStr":
+                    value = "".join(t.text or "" for t in c.iter(f"{_NS}t"))
+                else:
+                    v = c.find(f"{_NS}v")
+                    if v is None:
+                        continue
+                    value = shared[int(v.text)] if kind == "s" else v.text
+                cells[col - 1] = value
+            rows.append([cells.get(i, "") for i in range(max(cells) + 1)] if cells else [])
+    return rows
+
+
+# kintone から書き出すと、文字のうしろに読みがな（カタカナ）がくっついている。
+#   例：「葺合中学校グラウンド【屋外】フキアイチュウガッコウオクガイ」
+# ただし、本当の名前の一部のカタカナ（センター・プラザ など）は消さない。
+_TRAILING_KATAKANA = re.compile(r"(?<=[^゠-ヿ\s　])[ァ-ヺー]+$")
+_REAL_ENDINGS = ("センター", "プラザ", "ホール", "スタジオ")
+
+
+def strip_reading(text: str) -> str:
+    text = text.strip()
+    m = _TRAILING_KATAKANA.search(text)
+    if not m:
+        return text
+    run = m.group()
+    if run.endswith(_REAL_ENDINGS):
+        return text
+    for ending in _REAL_ENDINGS:  # 「交流センターコウリュウ」→「交流センター」
+        i = run.rfind(ending)
+        if i != -1:
+            return text[: m.start() + i + len(ending)]
+    return text[: m.start()]
+
+
+def convert_kobe(path: Path) -> tuple[list[list], dict[int, str]]:
+    rows = read_xlsx(path)
+    header = [strip_reading(h) for h in rows[0]]
+
+    def col(name: str) -> int:
+        # 同じ名前の列を優先（「住所」と「住所の目安」を取りちがえないように）
+        for i, h in enumerate(header):
+            if h == name:
+                return i
+        for i, h in enumerate(header):
+            if h.startswith(name):
+                return i
+        sys.exit(f"列が見つかりません: {name}\n見つかった列: {header}")
+
+    c_no, c_name, c_addr, c_note = col("番号"), col("名称"), col("住所"), col("備考")
+    c_lng, c_lat = col("世界_10進_X"), col("世界_10進_Y")
+    c_types = {col(name): bit for name, bit in KOBE_COLUMNS.items()}
+
+    shelters = []
+    for n, row in enumerate(rows[1:], start=2):
+        if len(row) <= max(c_lat, c_lng) or not row[c_name].strip():
+            continue
+        try:
+            lat, lng = round(float(row[c_lat]), 6), round(float(row[c_lng]), 6)
+        except ValueError:
+            print(f"スキップ（緯度経度なし）: {n}行目", file=sys.stderr)
+            continue
+        mask = caution = 0
+        for c, bit in c_types.items():
+            value = row[c].strip() if c < len(row) else ""
+            if value in YES | CAUTION:
+                mask |= 1 << bit
+            if value in CAUTION:
+                caution |= 1 << bit
+        # データに無い災害（KOBE_TYPE_NOTES の説明どおり）
+        mask |= 1 << EARTHQUAKE
+        for target, source in ((INLAND_FLOOD, FLOOD), (STORM_SURGE, TSUNAMI)):
+            if mask & (1 << source):
+                mask |= 1 << target
+            if caution & (1 << source):
+                caution |= 1 << target
+        note = strip_reading(row[c_note]) if c_note < len(row) else ""
+        shelters.append([
+            f"kobe-{row[c_no].strip() or n}",
+            strip_reading(row[c_name]),
+            strip_reading(row[c_addr]),
+            lat,
+            lng,
+            mask,
+            caution,
+            note,
+        ])
+    return shelters, KOBE_TYPE_NOTES
+
+
+# ---------------------------------------------------------------------------
+# 2. 国土地理院の CSV
+# ---------------------------------------------------------------------------
+
+GSI_KEYWORDS = [
+    ("洪水", FLOOD), ("崖崩れ", LANDSLIDE), ("高潮", STORM_SURGE), ("地震", EARTHQUAKE),
+    ("津波", TSUNAMI), ("火事", FIRE), ("内水", INLAND_FLOOD), ("火山", VOLCANO),
 ]
-TRUE_VALUES = {"1", "○", "◯", "〇", "true", "TRUE", "True", "有", "可"}
+GSI_TRUE = {"1", "○", "◯", "〇", "true", "TRUE", "True", "有", "可"}
 
 
-def read_rows(path: Path) -> tuple[list[str], list[list[str]]]:
+def read_csv(path: Path) -> tuple[list[str], list[list[str]]]:
     """UTF-8（BOMあり/なし）と Shift_JIS の両方に対応して読む。"""
     for encoding in ("utf-8-sig", "cp932"):
         try:
@@ -61,27 +198,25 @@ def find_column(header: list[str], *keywords: str, required: bool = True) -> int
     return None
 
 
-def convert(paths: list[Path], city: str | None) -> list[list]:
+def convert_gsi(paths: list[Path], city: str | None) -> list[list]:
     shelters: list[list] = []
     seen: set[str] = set()
     for path in paths:
-        header, rows = read_rows(path)
+        header, rows = read_csv(path)
         col_id = find_column(header, "ID", required=False)
-        col_name = find_column(header, "施設", "名", required=False)
-        if col_name is None:
-            col_name = find_column(header, "場所", "名", required=False)
-        if col_name is None:
-            col_name = find_column(header, "名称")
+        col_name = (find_column(header, "施設", "名", required=False)
+                    or find_column(header, "場所", "名", required=False)
+                    or find_column(header, "名称"))
         col_addr = find_column(header, "住所")
         col_lat = find_column(header, "緯度")
         col_lng = find_column(header, "経度")
         disaster_cols = []
-        for keyword, bit in DISASTER_KEYWORDS:
-            col = find_column(header, keyword, required=False)
-            if col is None:
+        for keyword, bit in GSI_KEYWORDS:
+            c = find_column(header, keyword, required=False)
+            if c is None:
                 print(f"注意: 「{keyword}」の列がありません（{path.name}）", file=sys.stderr)
             else:
-                disaster_cols.append((col, bit))
+                disaster_cols.append((c, bit))
 
         for n, row in enumerate(rows, start=2):
             if len(row) < len(header):
@@ -96,8 +231,8 @@ def convert(paths: list[Path], city: str | None) -> list[list]:
                 print(f"スキップ（緯度経度なし）: {path.name} {n}行目", file=sys.stderr)
                 continue
             mask = 0
-            for col, bit in disaster_cols:
-                if row[col].strip() in TRUE_VALUES:
+            for c, bit in disaster_cols:
+                if row[c].strip() in GSI_TRUE:
                     mask |= 1 << bit
             if mask == 0:
                 continue  # どの災害にも対応していない行は使わない
@@ -109,30 +244,46 @@ def convert(paths: list[Path], city: str | None) -> list[list]:
     return shelters
 
 
+# ---------------------------------------------------------------------------
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="指定緊急避難場所CSV → Beacon用JSON")
-    parser.add_argument("csv", nargs="+", type=Path, help="国土地理院からダウンロードしたCSV")
-    parser.add_argument("--city", help="住所に含まれる市区町村名で絞り込む（例：神戸市）")
+    parser = argparse.ArgumentParser(description="避難場所データ → Beacon用JSON")
+    parser.add_argument("files", nargs="+", type=Path, help="神戸市のxlsx、または国土地理院のCSV")
+    parser.add_argument("--city", help="（CSVのみ）住所に含まれる市区町村名で絞り込む（例：神戸市）")
+    parser.add_argument("--as-of", help="データの時点（例：2026-04）。画面に「2026年4月版」と出る")
     parser.add_argument("--out", type=Path, default=Path("assets/data/shelters.json"))
     args = parser.parse_args()
 
-    shelters = convert(args.csv, args.city)
+    if args.files[0].suffix.lower() == ".xlsx":
+        if len(args.files) > 1:
+            sys.exit("神戸市のxlsxは1つだけ指定してください")
+        shelters, notes = convert_kobe(args.files[0])
+        source = "神戸市「緊急避難場所・避難所一覧」"
+    else:
+        shelters, notes = convert_gsi(args.files, args.city), {}
+        source = "国土地理院 指定緊急避難場所データ"
     if not shelters:
-        sys.exit("避難所が1件もありませんでした。--city の指定やCSVを確認してください。")
+        sys.exit("避難所が1件もありませんでした。--city の指定やファイルを確認してください。")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     data = {
-        "version": 1,
-        "source": "国土地理院 指定緊急避難場所データ",
+        "version": 2,
+        "source": source,
+        "dataAsOf": args.as_of,
         "generated": date.today().isoformat(),
+        "typeNotes": {str(bit): text for bit, text in notes.items()},
         "shelters": shelters,
     }
     args.out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
-    counts = {k: sum(1 for s in shelters if s[5] & (1 << b)) for k, b in DISASTER_KEYWORDS}
     print(f"{len(shelters)}件の避難所を書き出しました → {args.out}")
-    for k, c in counts.items():
-        print(f"  {k}: {c}件")
+    for bit, name in enumerate(NAMES):
+        total = sum(1 for s in shelters if s[5] & (1 << bit))
+        caution = sum(1 for s in shelters if len(s) > 6 and s[6] & (1 << bit))
+        extra = f"（うち注意あり {caution}件）" if caution else ""
+        note = "  ※推定" if bit in notes else ""
+        print(f"  {name}: {total}件{extra}{note}")
 
 
 if __name__ == "__main__":
