@@ -12,23 +12,35 @@ import 'test_helpers.dart';
 
 void main() {
   group('災害を選ぶ', () {
-    testWidgets('8つの災害のタイルがある', (tester) async {
+    testWidgets('8つの災害が、まずやること・避難所の数と一緒に並ぶ', (tester) async {
       await pumpScreen(tester, const DisasterSelectScreen());
       for (final label in [
-        '地震', '津波', '洪水', '土砂災害', '高潮', '火事', '内水氾濫', '火山現象',
+        '地震',
+        '津波',
+        '洪水',
+        '土砂災害',
+        '高潮',
+        '火事',
+        '内水氾濫',
+        '火山現象',
       ]) {
+        await tester.scrollUntilVisible(find.text(label), 100);
         expect(find.text(label), findsOneWidget, reason: label);
       }
+      await tester.scrollUntilVisible(find.text('すぐに高い場所へ。戻らない'), -100);
+      // 仮データでは、津波に対応しているのは避難所Aの1か所
+      expect(find.text('1か所'), findsWidgets);
     });
 
-    testWidgets('体験モードでは「これは体験です!!」を出す', (tester) async {
+    testWidgets('体験モードでは「体験モード」の帯を出す', (tester) async {
       await pumpScreen(tester, const DisasterSelectScreen());
-      expect(find.text('これは体験です!!'), findsOneWidget);
+      expect(find.text('体験モード'), findsOneWidget);
+      expect(find.text('これは練習です。実際の警報ではありません。'), findsOneWidget);
     });
 
     testWidgets('「今すぐ避難する」から開いたときは出さない', (tester) async {
       await pumpScreen(tester, const DisasterSelectScreen(practice: false));
-      expect(find.text('これは体験です!!'), findsNothing);
+      expect(find.text('体験モード'), findsNothing);
     });
 
     testWidgets('津波を押すと津波の緊急モードになる', (tester) async {
@@ -36,6 +48,15 @@ void main() {
       await tester.tap(find.text('津波'));
       await tester.pumpAndSettle();
       expect(find.text('津波の警報'), findsOneWidget);
+    });
+
+    testWidgets('対応する避難所が無い災害（火山）は押せない', (tester) async {
+      await pumpScreen(tester, const DisasterSelectScreen());
+      await tester.scrollUntilVisible(find.text('火山現象'), 100);
+      expect(find.text('神戸市には指定された避難場所がありません'), findsOneWidget);
+      await tester.tap(find.text('火山現象'));
+      await tester.pumpAndSettle();
+      expect(find.text('火山現象の警報'), findsNothing);
     });
   });
 
@@ -63,14 +84,14 @@ void main() {
 
     testWidgets('4つのグループがある', (tester) async {
       await pumpScreen(tester, const SettingsScreen());
-      for (final title in ['表示・アクセシビリティー', '言語', '地図データ']) {
-        expect(find.text(title), findsOneWidget, reason: title);
+      for (final title in ['表示', '言語', '避難所・地図データ']) {
+        expect(find.text(title), findsWidgets, reason: title);
       }
       await tester.scrollUntilVisible(find.text('体験モードについて'), 200);
       expect(find.text('体験モードについて'), findsOneWidget);
     });
 
-    testWidgets('フリガナ表示を切り替えられる', (tester) async {
+    testWidgets('フリガナを切り替えられる', (tester) async {
       await pumpScreen(tester, const SettingsScreen());
       expect(AppSettings.instance.furigana, isTrue);
       await tester.tap(find.byType(Switch));
@@ -78,12 +99,20 @@ void main() {
       expect(AppSettings.instance.furigana, isFalse);
     });
 
-    testWidgets('フォントサイズを最大にできる', (tester) async {
+    testWidgets('文字の大きさを「最大」にできる', (tester) async {
       await pumpScreen(tester, const SettingsScreen());
-      final slider = find.byType(Slider);
-      await tester.drag(slider, const Offset(400, 0));
+      await tester.tap(find.text('最大'));
       await tester.pump();
       expect(AppSettings.instance.fontSize, FontSizeLevel.max);
+    });
+
+    testWidgets('準備中の言語は選べない', (tester) async {
+      await pumpScreen(tester, const SettingsScreen());
+      await tester.tap(find.widgetWithText(ListTile, '言語'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('English'));
+      await tester.pumpAndSettle();
+      expect(AppSettings.instance.language, AppLanguage.japanese);
     });
   });
 }
