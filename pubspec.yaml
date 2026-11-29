@@ -67,6 +67,16 @@ flutter:
     - assets/data/      # 避難所データ（tools/convert_shelters.py で作る）
     - assets/images/    # Figma から書き出したアイコン
 
+  # 文字：BIZ UDPゴシック（モリサワのユニバーサルデザインフォント）。
+  # 電波が無くても使えるように、アプリの中に入れている（ネットから読まない）。
+  # ライセンス：SIL Open Font License 1.1（assets/fonts/OFL.txt）
+  fonts:
+    - family: BIZUDPGothic
+      fonts:
+        - asset: assets/fonts/BIZUDPGothic-Regular.ttf
+        - asset: assets/fonts/BIZUDPGothic-Bold.ttf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

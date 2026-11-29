@@ -8,13 +8,13 @@ import 'package:flutter/material.dart';
 /// ※ 並び順は shelters.json の災害ビットの番号なので、変えないこと。
 ///   画面に並べる順番は [DisasterType.displayOrder] を使う。
 enum DisasterType {
-  flood('洪水', Icons.water, Color(0xFF1E6FD9)),
+  flood('洪水', Icons.water, Color(0xFF1A64C7)),
   landslide('土砂災害', Icons.landslide, Color(0xFF8D5524)),
-  stormSurge('高潮', Icons.waves, Color(0xFF0C8E9B)),
-  earthquake('地震', Icons.vibration, Color(0xFFE0661B)),
+  stormSurge('高潮', Icons.waves, Color(0xFF0A7A86)),
+  earthquake('地震', Icons.vibration, Color(0xFFB85000)),
   tsunami('津波', Icons.tsunami, Color(0xFF1F4E9E)),
   fire('大規模な火事', Icons.local_fire_department, Color(0xFFC2185B), '火事'),
-  inlandFlood('内水氾濫', Icons.water_drop, Color(0xFF3D8BD9)),
+  inlandFlood('内水氾濫', Icons.water_drop, Color(0xFF2B6CB5)),
   volcano('火山現象', Icons.volcano, Color(0xFF6D4C41));
 
   const DisasterType(this.label, this.icon, this.color, [this._shortLabel]);
@@ -42,6 +42,8 @@ enum DisasterType {
   /// アイコン
   final IconData icon;
 
-  /// 緊急モードで使う、この災害のテーマカラー
+  /// 緊急モードで使う、この災害のテーマカラー。
+  /// 白い文字をのせても読めるように、どの色も白とのコントラストを 4.5:1 以上にしている
+  /// （Figma の色から、地震・洪水・高潮・内水氾濫だけ少し濃くした）。
   final Color color;
 }

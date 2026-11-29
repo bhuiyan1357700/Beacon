@@ -5,19 +5,21 @@ import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../widgets/beacon_button.dart';
 import '../widgets/beacon_map.dart';
 import '../widgets/dashed_border.dart';
 import '../widgets/notice_box.dart';
+import '../widgets/shelter_card.dart';
 import 'navigation_screen.dart';
 
 /// 緊急モード画面。警報が来たら（体験では災害を選んだら）最初に開く。
 ///
-/// デザイン：Kairi（disaster_choose の EmergencyAlertScreen）。
-/// - 災害の色のヘッダー「〇〇の警報」
+/// デザイン：Kairi（disaster_choose の EmergencyAlertScreen）と Figma v2。
+/// - 災害の色のヘッダー「〇〇の警報」（白い警告の三角）
 /// - 今やること
-/// - いちばん近い、その災害に対応した避難所（地図・ルート・「ここまで案内する」）
-/// - ほかの避難所（「案内」）
+/// - いちばん近い、その災害に対応した避難所（大きいカード・地図・「ここまで案内する」）
+/// - ほかの避難所（小さいカード・「案内」）
 /// - 中間報告会のあとに作る機能の枠
 ///
 /// 避難所は ShelterRepository（神戸市のデータ）から、現在地に近い順に選ぶ。
@@ -86,82 +88,96 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     );
   }
 
+  String? _cautionText(ShelterMatch m) => !m.caution
+      ? null
+      : m.shelter.note.isEmpty
+      ? '${_type.shortLabel}のときは注意して利用してください'
+      : m.shelter.note;
+
   @override
   Widget build(BuildContext context) {
     final primary = _matches.isEmpty ? null : _matches.first;
     final typeNote = ShelterRepository.typeNote(_type);
+    final route = _route;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: AppColors.background,
         body: Column(
           children: [
             _AlertHeader(type: _type, practice: widget.practice),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpace.screen),
                 children: [
                   _ActionBanner(type: _type),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpace.l),
                   if (primary != null)
-                    _PrimaryShelterCard(
-                      type: _type,
-                      match: primary,
-                      here: _here,
-                      route: _route,
-                      onStartGuide: () => _guideTo(primary),
+                    ShelterCard(
+                      prominent: true,
+                      highlightColor: _type.color,
+                      heading: 'いちばん近い・${_type.shortLabel}に対応',
+                      headingColor: _type.color,
+                      name: primary.shelter.name,
+                      // ルートが出ていれば歩く距離、まだなら直線距離
+                      distanceMeters:
+                          route?.distanceMeters ?? primary.distanceMeters,
+                      straightLine: route == null,
+                      actionLabel: 'ここまで案内する',
+                      onAction: () => _guideTo(primary),
+                      children: [
+                        if (_cautionText(primary) case final c?)
+                          NoticeBox.caution(c),
+                        _RoutePreview(
+                          here: _here,
+                          match: primary,
+                          route: route,
+                          color: _type.color,
+                        ),
+                      ],
                     )
                   else if (_here != null)
                     const NoticeBox.info('近くに対応している避難所が見つかりません'),
                   if (typeNote != null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpace.m),
                     NoticeBox.info(typeNote),
                   ],
                   if (_matches.length > 1) ...[
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpace.xl),
                     const Text(
                       'ほかの避難所',
                       style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
+                        fontSize: AppFontSize.body,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textSub,
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    // 1つの白い面に並べる（行の間に細い線）
-                    Material(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          for (final (i, m) in _matches.skip(1).indexed) ...[
-                            if (i > 0) const Divider(height: 1, indent: 16),
-                            _OtherShelterTile(
-                              match: m,
-                              onTapGuide: () => _guideTo(m),
-                            ),
-                          ],
-                        ],
+                    const SizedBox(height: AppSpace.s),
+                    for (final m in _matches.skip(1)) ...[
+                      ShelterCard(
+                        name: m.shelter.name,
+                        distanceMeters: m.distanceMeters,
+                        straightLine: true,
+                        detailSuffix: m.caution ? ' ・ 注意あり' : '',
+                        actionLabel: '案内',
+                        actionKind: BeaconButtonKind.sub,
+                        onAction: () => _guideTo(m),
                       ),
-                    ),
+                      const SizedBox(height: AppSpace.s),
+                    ],
                   ],
-                  const SizedBox(height: 22),
+                  const SizedBox(height: AppSpace.l),
                   const Row(
                     children: [
                       Expanded(child: _DashedFutureButton(title: '埋もれた時のアラーム')),
-                      SizedBox(width: 12),
+                      SizedBox(width: AppSpace.m),
                       Expanded(child: _DashedFutureButton(title: '無事ですを送る')),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpace.l),
                   Center(
                     child: TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: Text(
-                        widget.practice ? 'シミュレーションを終了' : '戻る',
-                        style: const TextStyle(color: AppColors.textSub),
-                      ),
+                      child: Text(widget.practice ? 'シミュレーションを終了' : '戻る'),
                     ),
                   ),
                 ],
@@ -201,6 +217,7 @@ extension on DisasterType {
   };
 }
 
+/// 災害の色のヘッダー：白い警告の三角と「〇〇の警報」
 class _AlertHeader extends StatelessWidget {
   const _AlertHeader({required this.type, required this.practice});
 
@@ -215,11 +232,16 @@ class _AlertHeader extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.screen,
+            AppSpace.l,
+            AppSpace.screen,
+            AppSpace.xl,
+          ),
           child: Row(
             children: [
               const Icon(Icons.warning_rounded, color: Colors.white, size: 48),
-              const SizedBox(width: 14),
+              const SizedBox(width: AppSpace.m),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,13 +250,16 @@ class _AlertHeader extends StatelessWidget {
                       '${type.shortLabel}の警報',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
+                        fontSize: AppFontSize.emergency,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
                       practice ? '${type.scenario}（想定）' : '対応した避難所を案内します',
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: AppFontSize.body,
+                      ),
                     ),
                   ],
                 ),
@@ -242,19 +267,19 @@ class _AlertHeader extends StatelessWidget {
               if (practice)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                    horizontal: AppSpace.m,
+                    vertical: AppSpace.xs,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(999),
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
-                  child: const Text(
+                  child: Text(
                     '体験',
                     style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                      color: type.color,
+                      fontSize: AppFontSize.caption,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -266,6 +291,7 @@ class _AlertHeader extends StatelessWidget {
   }
 }
 
+/// 今やること
 class _ActionBanner extends StatelessWidget {
   const _ActionBanner({required this.type});
 
@@ -275,13 +301,10 @@ class _ActionBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpace.l),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          type.color.withValues(alpha: 0.10),
-          Colors.white,
-        ),
-        borderRadius: BorderRadius.circular(14),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -290,18 +313,18 @@ class _ActionBanner extends StatelessWidget {
             '今やること',
             style: TextStyle(
               color: type.color,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
+              fontSize: AppFontSize.caption,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpace.xs),
           Text(
             type.actionGuide,
             style: const TextStyle(
               color: AppColors.text,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              height: 1.4,
+              fontSize: AppFontSize.label,
+              fontWeight: FontWeight.w700,
+              height: 1.5,
             ),
           ),
         ],
@@ -310,149 +333,34 @@ class _ActionBanner extends StatelessWidget {
   }
 }
 
-class _PrimaryShelterCard extends StatelessWidget {
-  const _PrimaryShelterCard({
-    required this.type,
-    required this.match,
+/// いちばん近い避難所までのルートの小さな地図（さわっても動かない：画面のスクロールを優先）
+class _RoutePreview extends StatelessWidget {
+  const _RoutePreview({
     required this.here,
+    required this.match,
     required this.route,
-    required this.onStartGuide,
+    required this.color,
   });
 
-  final DisasterType type;
-  final ShelterMatch match;
   final GeoPoint? here;
-  final EvacuationRoute? route;
-  final VoidCallback onStartGuide;
-
-  @override
-  Widget build(BuildContext context) {
-    final shelter = match.shelter;
-    // ルートが出ていれば歩く距離、まだなら直線距離
-    final meters = route?.distanceMeters ?? match.distanceMeters;
-    final distance = route == null
-        ? '直線 ${formatDistance(meters)}'
-        : formatDistance(meters);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: type.color, width: 2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'いちばん近い・${type.shortLabel}に対応',
-            style: TextStyle(
-              color: type.color,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            shelter.name,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: AppColors.text,
-            ),
-          ),
-          Text(
-            '$distance ・ ${formatWalkTime(meters)}',
-            style: const TextStyle(fontSize: 13, color: AppColors.textSub),
-          ),
-          if (match.caution) ...[
-            const SizedBox(height: 10),
-            NoticeBox.caution(
-              shelter.note.isEmpty
-                  ? '${type.shortLabel}のときは注意して利用してください'
-                  : shelter.note,
-            ),
-          ],
-          const SizedBox(height: 12),
-          // 小さな地図（さわっても動かない：画面のスクロールを優先）
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              height: 150,
-              child: IgnorePointer(
-                child: BeaconMap(
-                  position: here,
-                  pins: [shelter.location],
-                  route: route?.points ?? const [],
-                  routeColor: type.color,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: FilledButton(
-              onPressed: onStartGuide,
-              child: const Text('ここまで案内する'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OtherShelterTile extends StatelessWidget {
-  const _OtherShelterTile({required this.match, required this.onTapGuide});
-
   final ShelterMatch match;
-  final VoidCallback onTapGuide;
+  final EvacuationRoute? route;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final meters = match.distanceMeters;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  match.shelter.name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.text,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '直線 ${formatDistance(meters)} ・ ${formatWalkTime(meters)}'
-                  '${match.caution ? ' ・ 注意あり' : ''}',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.textSub,
-                  ),
-                ),
-              ],
-            ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: SizedBox(
+        height: 160,
+        child: IgnorePointer(
+          child: BeaconMap(
+            position: here,
+            pins: [match.shelter.location],
+            route: route?.points ?? const [],
+            routeColor: color,
           ),
-          const SizedBox(width: 8),
-          OutlinedButton(
-            onPressed: onTapGuide,
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              textStyle: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            child: const Text('案内'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -467,24 +375,30 @@ class _DashedFutureButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DashedBorder(
-      color: const Color(0xFFBBBBBB),
+      color: AppColors.textMuted,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        padding: const EdgeInsets.symmetric(
+          vertical: AppSpace.m,
+          horizontal: AppSpace.s,
+        ),
         child: Column(
           children: [
             Text(
               title,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.bold,
+                fontSize: AppFontSize.body,
+                fontWeight: FontWeight.w700,
                 color: AppColors.textSub,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpace.xs),
             const Text(
               '準備中',
-              style: TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+              style: TextStyle(
+                fontSize: AppFontSize.caption,
+                color: AppColors.textMuted,
+              ),
             ),
           ],
         ),

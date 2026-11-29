@@ -4,8 +4,9 @@ import 'package:flutter/services.dart';
 import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
 import '../models/shelter.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/beacon_button.dart';
 import '../widgets/dashed_border.dart';
 import '../widgets/notice_box.dart';
 import 'home_screen.dart';
@@ -40,116 +41,141 @@ class ArrivalScreen extends StatelessWidget {
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: Column(
-              children: [
-                const Spacer(flex: 2),
-                AppIcon.arrived.build(),
-                const SizedBox(height: 20),
-                const Text(
-                  '避難所に着きました',
-                  style: TextStyle(
-                    color: AppColors.text,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w700,
-                  ),
+          // 文字を大きくして入りきらないときは、スクロールできるようにする
+          child: LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.screen,
+                0,
+                AppSpace.screen,
+                AppSpace.xl,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: box.maxHeight - AppSpace.xl,
                 ),
-                const SizedBox(height: 20),
-                const SizedBox(
-                  width: 340,
-                  child: Text(
-                    '係の人の指示に従ってください。落ち着いたら、家族に無事を知らせましょう。',
-                    style: TextStyle(color: AppColors.textSub, fontSize: 16),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                child: IntrinsicHeight(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const Spacer(flex: 2),
+                      const SizedBox(height: AppSpace.xl),
+                      // 緑のチェック（安全）と、文字でも「着きました」
+                      AppIcon.arrived.build(),
+                      const SizedBox(height: AppSpace.xl),
                       const Text(
-                        '到着した避難所',
+                        '避難所に着きました',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: AppColors.textSub,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        shelter.name,
-                        style: const TextStyle(
                           color: AppColors.text,
-                          fontSize: 22,
+                          fontSize: AppFontSize.emergency,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${shelter.address} ・ $supportedに対応',
-                        style: const TextStyle(
+                      const SizedBox(height: AppSpace.l),
+                      const Text(
+                        '係の人の指示に従ってください。落ち着いたら、家族に無事を知らせましょう。',
+                        style: TextStyle(
                           color: AppColors.textSub,
-                          fontSize: 14,
+                          fontSize: AppFontSize.label,
+                          height: 1.5,
                         ),
+                      ),
+                      const SizedBox(height: AppSpace.xl),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(AppSpace.l),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(
+                            AppRadius.largeCard,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '到着した避難所',
+                              style: TextStyle(
+                                color: AppColors.textSub,
+                                fontSize: AppFontSize.caption,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpace.xs),
+                            Text(
+                              shelter.name,
+                              style: const TextStyle(
+                                color: AppColors.text,
+                                fontSize: AppFontSize.title,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpace.xs),
+                            Text(
+                              '${shelter.address} ・ $supportedに対応',
+                              style: const TextStyle(
+                                color: AppColors.textSub,
+                                fontSize: AppFontSize.body,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (caution != null) ...[
+                        const SizedBox(height: AppSpace.m),
+                        NoticeBox.caution(caution),
+                      ],
+                      const Spacer(flex: 3),
+                      const SizedBox(height: AppSpace.xl),
+                      // 中間報告会のあとで作る機能。今は押せない。
+                      const DashedBorder(
+                        color: AppColors.textMuted,
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: AppSpace.m,
+                              horizontal: AppSpace.s,
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  '家族に「無事です」を送る',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: AppColors.textSub,
+                                    fontSize: AppFontSize.label,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                SizedBox(height: AppSpace.xs),
+                                Text(
+                                  '準備中',
+                                  style: TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: AppFontSize.caption,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.l),
+                      BeaconButton(
+                        label: 'ホームに戻る',
+                        expand: true,
+                        onPressed: () => Navigator.of(context)
+                            .pushAndRemoveUntil(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const HomeScreen(),
+                              ),
+                              (_) => false,
+                            ),
                       ),
                     ],
                   ),
                 ),
-                if (caution != null) ...[
-                  const SizedBox(height: 12),
-                  NoticeBox.caution(caution),
-                ],
-                const Spacer(flex: 3),
-                // 中間報告会のあとで作る機能。今は押せない。
-                const DashedBorder(
-                  color: AppColors.borderStrong,
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 14),
-                      child: Column(
-                        children: [
-                          Text(
-                            '家族に「無事です」を送る',
-                            style: TextStyle(
-                              color: AppColors.textSub,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            '準備中',
-                            style: TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const HomeScreen(),
-                      ),
-                      (_) => false,
-                    ),
-                    child: const Text('ホームに戻る'),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

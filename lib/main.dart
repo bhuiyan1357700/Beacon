@@ -42,13 +42,20 @@ class BeaconApp extends StatelessWidget {
         title: 'Beacon',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.normal,
-        // 設定画面の「フォントサイズ」をアプリ全体に反映する
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(AppSettings.instance.fontSize.scale),
-          ),
-          child: child!,
-        ),
+        // 文字の大きさ＝端末の設定 × アプリの設定画面の「文字の大きさ」。
+        // 大きくなりすぎて画面が崩れないよう、最大で2倍にする。
+        builder: (context, child) {
+          final system = MediaQuery.textScalerOf(context).scale(1);
+          final scale = (system * AppSettings.instance.fontSize.scale).clamp(
+            0.8,
+            maxTextScale,
+          );
+          return MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          );
+        },
         home: showStartup ? const StartupScreen() : const HomeScreen(),
       ),
     );

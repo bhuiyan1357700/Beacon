@@ -9,7 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/geo_point.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import 'app_icon.dart';
 
 /// 地図：国土地理院の「淡色地図」の上に、現在地・避難所のピン・ルートを描く。
@@ -102,7 +102,7 @@ class _BeaconMapState extends State<BeaconMap> {
     // （国土地理院の淡色地図は 17・18 で文字がとても大きくなる）
     return CameraFit.coordinates(
       coordinates: points,
-      padding: const EdgeInsets.fromLTRB(40, 56, 40, 40),
+      padding: const EdgeInsets.fromLTRB(40, 56, 40, 40), // ピンが端で切れないように
       maxZoom: 15,
     );
   }
@@ -217,11 +217,17 @@ class _BeaconMapState extends State<BeaconMap> {
           left: 0,
           bottom: 0,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            color: Colors.white.withValues(alpha: 0.75),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.s,
+              vertical: AppSpace.xs,
+            ),
+            color: Colors.white.withValues(alpha: 0.85),
             child: const Text(
               '出典：国土地理院',
-              style: TextStyle(fontSize: 10, color: AppColors.textSub),
+              style: TextStyle(
+                fontSize: AppFontSize.caption,
+                color: AppColors.textSub,
+              ),
             ),
           ),
         ),

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/app_settings.dart';
 import '../data/shelter_repository.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../widgets/beacon_app_bar.dart';
 import '../widgets/bottom_nav.dart';
 
 /// 設定画面。
@@ -70,35 +71,33 @@ class SettingsScreen extends StatelessWidget {
     final settings = AppSettings.instance;
     final shelterCount = ShelterRepository.shelters.length;
     return Scaffold(
-      appBar: AppBar(title: const Text('設定')),
+      appBar: const BeaconAppBar(title: '設定'),
       bottomNavigationBar: const BeaconBottomNav(current: AppTab.settings),
       body: ListenableBuilder(
         listenable: settings,
         builder: (context, _) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.screen,
+            AppSpace.s,
+            AppSpace.screen,
+            AppSpace.xxl,
+          ),
           children: [
             const _SectionHeader('表示'),
             _Group(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                  padding: const EdgeInsets.all(AppSpace.l),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text('文字の大きさ', style: _Styles.title),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpace.m),
                       SizedBox(
                         width: double.infinity,
                         child: SegmentedButton<FontSizeLevel>(
+                          // 色・枠線は AppTheme の segmentedButtonTheme
                           showSelectedIcon: false,
-                          style: SegmentedButton.styleFrom(
-                            selectedBackgroundColor: AppColors.navy,
-                            selectedForegroundColor: Colors.white,
-                            foregroundColor: AppColors.text,
-                            side: const BorderSide(
-                              color: AppColors.borderStrong,
-                            ),
-                          ),
                           segments: [
                             for (final level in FontSizeLevel.values)
                               ButtonSegment(
@@ -111,12 +110,12 @@ class SettingsScreen extends StatelessWidget {
                               settings.fontSize = s.first,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpace.m),
                       // いまの大きさの見本（アプリ全体がこの大きさになる）
                       const Text(
                         '見本：避難所まで約400mです',
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: AppFontSize.label,
                           color: AppColors.textSub,
                         ),
                       ),
@@ -184,7 +183,7 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text(
                     '最新のデータを確認',
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: AppFontSize.label,
                       color: AppColors.navy,
                       fontWeight: FontWeight.w700,
                     ),
@@ -195,12 +194,12 @@ class SettingsScreen extends StatelessWidget {
             ),
             const _SectionHeader('体験モードについて'),
             const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
+              padding: EdgeInsets.symmetric(horizontal: AppSpace.xs),
               child: Text(
                 '「体験」は防災訓練や防災学習のための機能です。実際の緊急速報や警報とは連携していません。'
                 '本当の災害のときは、テレビ・ラジオ・自治体からの情報も確認してください。',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: AppFontSize.body,
                   height: 1.6,
                   color: AppColors.textSub,
                 ),
@@ -214,9 +213,18 @@ class SettingsScreen extends StatelessWidget {
 }
 
 class _Styles {
-  static const title = TextStyle(fontSize: 16, color: AppColors.text);
-  static const subtitle = TextStyle(fontSize: 13, color: AppColors.textSub);
-  static const value = TextStyle(fontSize: 15, color: AppColors.textMuted);
+  static const title = TextStyle(
+    fontSize: AppFontSize.label,
+    color: AppColors.text,
+  );
+  static const subtitle = TextStyle(
+    fontSize: AppFontSize.body,
+    color: AppColors.textSub,
+  );
+  static const value = TextStyle(
+    fontSize: AppFontSize.body,
+    color: AppColors.textMuted,
+  );
 }
 
 class _SectionHeader extends StatelessWidget {
@@ -226,11 +234,16 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+    padding: const EdgeInsets.fromLTRB(
+      AppSpace.xs,
+      AppSpace.xl,
+      AppSpace.xs,
+      AppSpace.s,
+    ),
     child: Text(
       text,
       style: const TextStyle(
-        fontSize: 13,
+        fontSize: AppFontSize.body,
         fontWeight: FontWeight.w700,
         color: AppColors.textSub,
       ),
@@ -248,13 +261,12 @@ class _Group extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.card),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0)
-              const Divider(height: 1, indent: 16, color: AppColors.border),
+            if (i > 0) const Divider(indent: AppSpace.l),
             children[i],
           ],
         ],

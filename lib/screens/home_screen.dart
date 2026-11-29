@@ -4,10 +4,13 @@ import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../widgets/beacon_app_bar.dart';
+import '../widgets/beacon_button.dart';
 import '../widgets/beacon_map.dart';
 import '../widgets/bottom_nav.dart';
 import '../widgets/notice_box.dart';
+import '../widgets/shelter_card.dart';
 import 'disaster_select_screen.dart';
 import 'navigation_screen.dart';
 
@@ -92,7 +95,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final matches = _matches;
     final map = ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.largeCard),
       child: BeaconMap(
         position: _here,
         pins: [for (final m in matches) m.shelter.location],
@@ -100,14 +103,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('Beacon')),
+      appBar: const BeaconAppBar(title: 'Beacon'),
       bottomNavigationBar: const BeaconBottomNav(current: AppTab.home),
       // 地図は最大400の高さで、入りきらない分だけ小さくする。
       // 「今すぐ避難する」がいつも画面の中に見えるように。
-      // とても小さい画面ではスクロールにする。
+      // 小さい画面や、文字を大きくしているときはスクロールにする。
       body: LayoutBuilder(
         builder: (context, box) {
-          final roomy = box.maxHeight >= 560;
+          final bigText = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+          final roomy = box.maxHeight >= 560 && !bigText;
           final children = _content(
             matches,
             roomy
@@ -119,7 +123,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 : SizedBox(height: 260, child: map),
           );
-          const padding = EdgeInsets.fromLTRB(16, 12, 16, 16);
+          const padding = EdgeInsets.fromLTRB(
+            AppSpace.screen,
+            AppSpace.m,
+            AppSpace.screen,
+            AppSpace.l,
+          );
           return roomy
               ? Padding(
                   padding: padding,
@@ -134,60 +143,72 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  List<Widget> _content(List<ShelterMatch> matches, Widget map) => [
-    const _OfflineStatus(),
-    const SizedBox(height: 17),
-    SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final type in [
-            ..._quickTypes,
-            if (!_quickTypes.contains(_type)) _type,
-          ])
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _TypeChip(
-                label: type.shortLabel,
-                color: type.color,
-                selected: type == _type,
-                onTap: () => setState(() => _type = type),
+  List<Widget> _content(List<ShelterMatch> matches, Widget map) {
+    final m = matches.isEmpty ? null : matches.first;
+    final typeNote = ShelterRepository.typeNote(_type);
+    return [
+      const _OfflineStatus(),
+      const SizedBox(height: AppSpace.l),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final type in [
+              ..._quickTypes,
+              if (!_quickTypes.contains(_type)) _type,
+            ])
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpace.s),
+                child: _TypeChip(
+                  label: type.shortLabel,
+                  color: type.color,
+                  selected: type == _type,
+                  onTap: () => setState(() => _type = type),
+                ),
               ),
+            _TypeChip(
+              label: 'その他',
+              color: AppColors.textSub,
+              selected: false,
+              trailing: Icons.expand_more,
+              onTap: _pickOtherType,
             ),
-          _TypeChip(
-            label: 'その他 ›',
-            color: AppColors.textSub,
-            selected: false,
-            onTap: _pickOtherType,
-          ),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpace.l),
+      map,
+      const SizedBox(height: AppSpace.l),
+      ShelterCard(
+        heading: '最寄りの避難所（${_type.shortLabel}）',
+        name: m?.shelter.name ?? '対応する避難所が見つかりません',
+        distanceMeters: m?.distanceMeters,
+        actionLabel: m == null ? null : 'ここまで案内',
+        onAction: m == null ? null : () => _guideTo(m),
+        children: [
+          if (m != null && m.caution)
+            NoticeBox.caution(
+              m.shelter.note.isEmpty
+                  ? '${_type.shortLabel}のときは注意して利用してください'
+                  : m.shelter.note,
+            ),
+          if (typeNote != null) NoticeBox.info(typeNote),
         ],
       ),
-    ),
-    const SizedBox(height: 18),
-    map,
-    const SizedBox(height: 16),
-    _NearestCard(
-      type: _type,
-      match: matches.isEmpty ? null : matches.first,
-      onGuide: _guideTo,
-    ),
-    const SizedBox(height: 24),
-    SizedBox(
-      height: 64,
-      child: FilledButton(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.danger,
-          textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-        ),
+      const SizedBox(height: AppSpace.xl),
+      BeaconButton(
+        label: '今すぐ避難する',
+        kind: BeaconButtonKind.danger,
+        large: true,
+        expand: true,
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => const DisasterSelectScreen(practice: false),
           ),
         ),
-        child: const Text('今すぐ避難する'),
       ),
-    ),
-  ];
+    ];
+  }
 }
 
 /// 「オフライン準備OK」と、データの地域・日付
@@ -202,26 +223,32 @@ class _OfflineStatus extends StatelessWidget {
         : '神戸市 ・ ${ShelterRepository.shelters.length}か所'
               '${label == null ? '' : ' ・ $label'}';
     return Wrap(
-      spacing: 10,
+      spacing: AppSpace.m,
+      runSpacing: AppSpace.s,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         DecoratedBox(
           decoration: BoxDecoration(
             color: AppColors.safeBackground,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: const Padding(
-            padding: EdgeInsets.fromLTRB(8, 5, 12, 5),
+            padding: EdgeInsets.fromLTRB(
+              AppSpace.s,
+              AppSpace.xs,
+              AppSpace.m,
+              AppSpace.xs,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.check, size: 16, color: AppColors.safe),
-                SizedBox(width: 4),
+                SizedBox(width: AppSpace.xs),
                 Text(
                   'オフライン準備OK',
                   style: TextStyle(
                     color: AppColors.safe,
-                    fontSize: 13,
+                    fontSize: AppFontSize.body,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -231,143 +258,80 @@ class _OfflineStatus extends StatelessWidget {
         ),
         Text(
           detail,
-          style: const TextStyle(color: AppColors.textSub, fontSize: 12),
+          style: const TextStyle(
+            color: AppColors.textSub,
+            fontSize: AppFontSize.caption,
+          ),
         ),
       ],
     );
   }
 }
 
-/// 災害の種類のボタン（選ぶとその災害の色でぬられる）
+/// 災害の種類のチップ。選んでいるときは、その災害の色でぬり、チェックを付ける
+/// （色だけに頼らない）。高さは 48（押しやすさ）。
 class _TypeChip extends StatelessWidget {
   const _TypeChip({
     required this.label,
     required this.color,
     required this.selected,
     required this.onTap,
+    this.trailing,
   });
 
   final String label;
   final Color color;
   final bool selected;
   final VoidCallback onTap;
+  final IconData? trailing;
 
   @override
   Widget build(BuildContext context) {
     // 枠線は付けない。選んでいないときは、その災害の色をうすく敷く
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(AppRadius.pill),
     );
-    return Material(
-      color: selected
-          ? color
-          : Color.alphaBlend(color.withValues(alpha: 0.08), Colors.white),
-      shape: shape,
-      child: InkWell(
-        customBorder: shape,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              color: selected ? Colors.white : color,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 最寄りの避難所カード＋「ここまで案内」
-class _NearestCard extends StatelessWidget {
-  const _NearestCard({
-    required this.type,
-    required this.match,
-    required this.onGuide,
-  });
-
-  final DisasterType type;
-  final ShelterMatch? match;
-  final void Function(ShelterMatch) onGuide;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = match;
-    final typeNote = ShelterRepository.typeNote(type);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          _summary(m),
-          if (m != null && m.caution) ...[
-            const SizedBox(height: 10),
-            NoticeBox.caution(
-              m.shelter.note.isEmpty
-                  ? '${type.shortLabel}のときは注意して利用してください'
-                  : m.shelter.note,
-            ),
-          ],
-          if (typeNote != null) ...[
-            const SizedBox(height: 10),
-            NoticeBox.info(typeNote),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _summary(ShelterMatch? m) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '最寄りの避難所（${type.shortLabel}）',
-                style: const TextStyle(color: AppColors.textSub, fontSize: 12),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                m?.shelter.name ?? '対応する避難所が見つかりません',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.text,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (m != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  '${formatDistance(m.distanceMeters)} ・ '
-                  '${formatWalkTime(m.distanceMeters)}',
-                  style: const TextStyle(
-                    color: AppColors.textSub,
-                    fontSize: 14,
+    final fg = selected ? Colors.white : color;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected
+            ? color
+            : Color.alphaBlend(color.withValues(alpha: 0.06), Colors.white),
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: minTapSize),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.l),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (selected) ...[
+                    Icon(Icons.check, size: 18, color: fg),
+                    const SizedBox(width: AppSpace.xs),
+                  ],
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: AppFontSize.label,
+                      color: fg,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                    ),
                   ),
-                ),
-              ],
-            ],
+                  if (trailing != null) ...[
+                    const SizedBox(width: AppSpace.xs),
+                    Icon(trailing, size: 18, color: fg),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
-        if (m != null) ...[
-          const SizedBox(width: 12),
-          FilledButton(
-            onPressed: () => onGuide(m),
-            child: const Text('ここまで案内'),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }

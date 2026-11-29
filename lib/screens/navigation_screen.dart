@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import '../models/disaster_type.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/beacon_button.dart';
 import '../widgets/beacon_map.dart';
 import '../widgets/notice_box.dart';
 import 'arrival_screen.dart';
@@ -202,22 +203,23 @@ class _NavigationScreenState extends State<NavigationScreen> {
                 ),
                 if (update?.isOffRoute ?? false)
                   const Positioned(
-                    left: 16,
-                    right: 16,
-                    top: 12,
+                    left: AppSpace.screen,
+                    right: AppSpace.screen,
+                    top: AppSpace.m,
                     child: NoticeBox.caution('ルートから外れています。ルートを作り直しています'),
                   ),
+                // 地図の左下の「出典：国土地理院」を隠さない高さに置く
                 Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 12,
+                  left: AppSpace.screen,
+                  right: AppSpace.screen,
+                  bottom: AppSpace.xxl,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (_shelterCaution != null)
                         NoticeBox.caution(_shelterCaution!),
                       if (plan != null && plan.main.warnings.isNotEmpty) ...[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: AppSpace.s),
                         NoticeBox.info(plan.main.warnings.join('\n')),
                       ],
                     ],
@@ -245,7 +247,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
       plan?.main.steps.first.distanceMeters;
 }
 
-/// 上の帯：次の曲がり角を大きく（例：50m先 左折）と、行き先
+//// 上の帯：次の曲がり角を大きく（例：50m先 左折）と、行き先。色はその災害の色。
 class _TurnPanel extends StatelessWidget {
   const _TurnPanel({
     required this.color,
@@ -280,38 +282,42 @@ class _TurnPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const white = TextStyle(color: Colors.white);
+    const white = TextStyle(color: Colors.white, fontWeight: FontWeight.w700);
     final s = step;
     final d = distanceToStep;
     return Container(
       width: double.infinity,
+      color: color,
       padding: EdgeInsets.fromLTRB(
-        18,
-        MediaQuery.paddingOf(context).top + 16,
-        16,
-        20,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.71),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+        AppSpace.screen,
+        MediaQuery.paddingOf(context).top + AppSpace.l,
+        AppSpace.screen,
+        AppSpace.xl,
       ),
       child: Row(
         children: [
+          // 曲がる向きの矢印（文字でも「左折」などと出す）
           Container(
-            width: 90,
-            height: 90,
-            color: Colors.white.withValues(alpha: 0.25),
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(AppRadius.card),
+            ),
             child: s == null
                 ? null
-                : Icon(_icon(s.maneuver), color: Colors.white, size: 60),
+                : Icon(_icon(s.maneuver), color: Colors.white, size: 56),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpace.l),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (message != null)
-                  Text(message!, style: white.copyWith(fontSize: 22))
+                  Text(
+                    message!,
+                    style: white.copyWith(fontSize: AppFontSize.title),
+                  )
                 else if (s != null && d != null)
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -322,44 +328,39 @@ class _TurnPanel extends StatelessWidget {
                       children: [
                         Text(
                           _ahead(d),
-                          style: white.copyWith(
-                            fontSize: 43,
-                            letterSpacing: 4.3,
-                          ),
+                          style: white.copyWith(fontSize: AppFontSize.display),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpace.m),
                         Text(
                           s.maneuver.label,
                           style: white.copyWith(
-                            fontSize: 32,
-                            letterSpacing: 3.2,
+                            fontSize: AppFontSize.emergency,
                           ),
                         ),
                       ],
                     ),
                   ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.s),
                 Row(
                   children: [
-                    AppIcon.direction.build(width: 20, height: 26),
-                    const SizedBox(width: 10),
+                    AppIcon.direction.build(width: 16, height: 20),
+                    const SizedBox(width: AppSpace.s),
                     Flexible(
                       child: Text(
                         shelterName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.76),
-                          fontSize: 24,
-                          letterSpacing: 2.4,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: AppFontSize.label,
                         ),
                       ),
                     ),
-                    Text(
+                    const Text(
                       'へ',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.76),
-                        fontSize: 24,
+                        color: Colors.white,
+                        fontSize: AppFontSize.label,
                       ),
                     ),
                   ],
@@ -373,7 +374,7 @@ class _TurnPanel extends StatelessWidget {
   }
 }
 
-/// 下のシート：残り時間・距離・到着予定、音声案内、案内を終了
+/// 下のパネル：残り時間（徒歩）・残りの距離・到着予定、音声案内、案内を終了
 class _BottomSheet extends StatelessWidget {
   const _BottomSheet({
     required this.remainingMeters,
@@ -391,11 +392,7 @@ class _BottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const grey = TextStyle(
-      color: Color(0xFF595858),
-      fontSize: 16,
-      letterSpacing: 2.4,
-    );
+    const sub = TextStyle(color: AppColors.textSub, fontSize: AppFontSize.body);
     final remainingTime = Duration(
       seconds: (remainingMeters / evacuationWalkingSpeed).round(),
     );
@@ -404,60 +401,48 @@ class _BottomSheet extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.fromLTRB(
-        21,
-        12,
-        21,
-        MediaQuery.paddingOf(context).bottom + 12,
+        AppSpace.screen,
+        AppSpace.l,
+        AppSpace.screen,
+        MediaQuery.paddingOf(context).bottom + AppSpace.l,
       ),
       decoration: const BoxDecoration(
-        color: Color(0xFFE4E4E4),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+        color: AppColors.background,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Container(
-              width: 131,
-              height: 10,
-              decoration: BoxDecoration(
-                color: const Color(0xFF9C9C9C),
-                borderRadius: BorderRadius.circular(30),
+          // 残り時間（大きく）と、残りの距離・到着予定
+          Wrap(
+            spacing: AppSpace.l,
+            runSpacing: AppSpace.xs,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              Text(
+                '徒歩${formatDuration(remainingTime)}',
+                style: const TextStyle(
+                  fontSize: AppFontSize.display,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text,
+                ),
               ),
-            ),
+              Text('残り ${formatDistance(remainingMeters)}', style: sub),
+              Text('到着予定 $etaText', style: sub),
+            ],
           ),
-          const SizedBox(height: 18),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  formatDuration(remainingTime),
-                  style: const TextStyle(fontSize: 36, letterSpacing: 5.4),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '残り ${formatDistance(remainingMeters)}',
-                        style: grey,
-                      ),
-                    ),
-                    Expanded(child: Text('到着予定 $etaText', style: grey)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpace.l),
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.l,
+              AppSpace.m,
+              AppSpace.m,
+              AppSpace.m,
+            ),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
             ),
             child: Row(
               children: [
@@ -468,50 +453,57 @@ class _BottomSheet extends StatelessWidget {
                       Text(
                         muted ? '音声案内 OFF' : '音声案内 ON',
                         style: const TextStyle(
-                          fontSize: 16,
-                          letterSpacing: 1.6,
+                          fontSize: AppFontSize.label,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        lastAnnouncement ?? '',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textSub,
+                      if (lastAnnouncement case final a?) ...[
+                        const SizedBox(height: AppSpace.xs),
+                        Text(
+                          a,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: sub,
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpace.m),
+                // 音を消す／出す（紺。赤は「危険」だけに使う）
                 Material(
-                  color: const Color(0xA8D1D1D1),
-                  borderRadius: BorderRadius.circular(20),
+                  color: AppColors.navyTint,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(AppRadius.card),
                     onTap: onToggleMute,
-                    child: SizedBox(
-                      width: 101,
-                      height: 74,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            muted ? Icons.volume_up : Icons.volume_off,
-                            color: const Color(0xFFFF5F62),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            muted ? '音を出す' : '消音',
-                            style: const TextStyle(
-                              color: Color(0xFFFF5F62),
-                              fontSize: 16,
-                              letterSpacing: 1.6,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 80,
+                        minHeight: 64,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpace.s),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              muted ? Icons.volume_up : Icons.volume_off,
+                              color: AppColors.navy,
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: AppSpace.xs),
+                            Text(
+                              muted ? '音を出す' : '消音',
+                              style: const TextStyle(
+                                color: AppColors.navy,
+                                fontSize: AppFontSize.body,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -519,11 +511,13 @@ class _BottomSheet extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSpace.l),
           Center(
-            child: OutlinedButton(
+            child: BeaconButton(
+              label: '案内を終了',
+              icon: Icons.close,
+              kind: BeaconButtonKind.sub,
               onPressed: onEnd,
-              child: const Text('× 案内を終了'),
             ),
           ),
         ],
