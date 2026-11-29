@@ -19,11 +19,8 @@ class NoticeBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: _caution ? const Color(0xFFFFF4D6) : const Color(0xFFEEF2F7),
+        color: _caution ? const Color(0xFFFFF1CC) : const Color(0xFFE9EDF3),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: _caution ? const Color(0xFFE6C36A) : AppColors.border,
-        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

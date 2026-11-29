@@ -125,7 +125,7 @@ class ArrivalScreen extends StatelessWidget {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            '中間報告会のあと',
+                            '準備中',
                             style: TextStyle(
                               color: AppColors.textMuted,
                               fontSize: 11,

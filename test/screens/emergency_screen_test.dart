@@ -1,7 +1,6 @@
 // 緊急モード画面のテスト
 //
-// 「skip: true」は、Figma（v2）のデザイン通りに作ったら通るはずのゴール。
-// 画面を作ったら skip を消して確認してください。
+// デザイン：Kairi（disaster_choose）。避難所は神戸市のデータ（テストでは仮データ）。
 
 import 'package:beacon/models/disaster_type.dart';
 import 'package:beacon/screens/emergency_screen.dart';
@@ -39,7 +38,7 @@ void main() {
     expect(find.text('シミュレーションを終了'), findsOneWidget);
   });
 
-  // ---- ゴール（デザイン v2 を作ったら skip を消す） ----
+  // ---- Kairi のデザイン ----
 
   testWidgets('「今やること」が表示される', (tester) async {
     await pumpScreen(
@@ -47,7 +46,7 @@ void main() {
       const EmergencyScreen(disasterType: DisasterType.earthquake),
     );
     expect(find.text('今やること'), findsOneWidget);
-  }, skip: true);
+  });
 
   testWidgets('いちばん近い避難所に「ここまで案内する」ボタンがある', (tester) async {
     await pumpScreen(
@@ -56,7 +55,7 @@ void main() {
     );
     expect(find.text('ここまで案内する'), findsOneWidget);
     expect(find.text('ほかの避難所'), findsOneWidget);
-  }, skip: true);
+  });
 
   testWidgets('「ここまで案内する」を押すとナビ画面になる', (tester) async {
     await pumpScreen(
@@ -66,5 +65,27 @@ void main() {
     await tester.tap(find.text('ここまで案内する'));
     await tester.pumpAndSettle();
     expect(find.textContaining('案内を終了'), findsOneWidget);
-  }, skip: true);
+  });
+
+  testWidgets('体験では「体験」と想定の警報が出る', (tester) async {
+    await pumpScreen(
+      tester,
+      const EmergencyScreen(disasterType: DisasterType.earthquake),
+    );
+    expect(find.text('体験'), findsOneWidget);
+    expect(find.text('震度6強（想定）'), findsOneWidget);
+  });
+
+  testWidgets('本番（今すぐ避難する）では想定の警報を出さない', (tester) async {
+    await pumpScreen(
+      tester,
+      const EmergencyScreen(
+        disasterType: DisasterType.earthquake,
+        practice: false,
+      ),
+    );
+    expect(find.text('体験'), findsNothing);
+    expect(find.textContaining('想定'), findsNothing);
+    expect(find.text('シミュレーションを終了'), findsNothing);
+  });
 }

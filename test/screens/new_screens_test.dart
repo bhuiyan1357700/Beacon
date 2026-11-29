@@ -27,7 +27,7 @@ void main() {
         await tester.scrollUntilVisible(find.text(label), 100);
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      await tester.scrollUntilVisible(find.text('すぐに高い場所へ。戻らない'), -100);
+      await tester.scrollUntilVisible(find.text('すぐ高い場所へ。戻らない'), -100);
       // 仮データでは、津波に対応しているのは避難所Aの1か所
       expect(find.text('1か所'), findsWidgets);
     });
@@ -53,7 +53,7 @@ void main() {
     testWidgets('対応する避難所が無い災害（火山）は押せない', (tester) async {
       await pumpScreen(tester, const DisasterSelectScreen());
       await tester.scrollUntilVisible(find.text('火山現象'), 100);
-      expect(find.text('神戸市には指定された避難場所がありません'), findsOneWidget);
+      expect(find.text('神戸市の指定なし'), findsOneWidget);
       await tester.tap(find.text('火山現象'));
       await tester.pumpAndSettle();
       expect(find.text('火山現象の警報'), findsNothing);

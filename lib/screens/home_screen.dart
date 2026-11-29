@@ -190,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 }
 
-/// 「✓ オフライン準備OK」と、データの地域・日付
+/// 「オフライン準備OK」と、データの地域・日付
 class _OfflineStatus extends StatelessWidget {
   const _OfflineStatus();
 
@@ -211,14 +211,21 @@ class _OfflineStatus extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
           ),
           child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Text(
-              '✓ オフライン準備OK',
-              style: TextStyle(
-                color: AppColors.safe,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
+            padding: EdgeInsets.fromLTRB(8, 5, 12, 5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.check, size: 16, color: AppColors.safe),
+                SizedBox(width: 4),
+                Text(
+                  'オフライン準備OK',
+                  style: TextStyle(
+                    color: AppColors.safe,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -247,14 +254,14 @@ class _TypeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 枠線は付けない。選んでいないときは、その災害の色をうすく敷く
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(999),
-      side: selected
-          ? BorderSide.none
-          : const BorderSide(color: AppColors.border),
     );
     return Material(
-      color: selected ? color : Colors.white,
+      color: selected
+          ? color
+          : Color.alphaBlend(color.withValues(alpha: 0.08), Colors.white),
       shape: shape,
       child: InkWell(
         customBorder: shape,

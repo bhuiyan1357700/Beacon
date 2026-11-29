@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'data/app_settings.dart';
+import 'data/first_launch.dart';
 import 'data/shelter_repository.dart';
 import 'screens/home_screen.dart';
+import 'screens/startup_screen.dart';
 import 'services/services.dart';
 import 'theme/app_theme.dart';
 import 'widgets/beacon_map.dart';
@@ -20,11 +22,17 @@ Future<void> main() async {
   // （本物の GPS につないだら、この行を消す）
   Services.simulatedWalkSpeedup = 8;
 
-  runApp(const BeaconApp());
+  // はじめての起動なら、位置情報をお願いするスタート画面から始める
+  final firstLaunch = await FirstLaunch.isFirstLaunch();
+
+  runApp(BeaconApp(showStartup: firstLaunch));
 }
 
 class BeaconApp extends StatelessWidget {
-  const BeaconApp({super.key});
+  const BeaconApp({super.key, this.showStartup = false});
+
+  /// スタート画面（位置情報の許可）から始めるか
+  final bool showStartup;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +49,7 @@ class BeaconApp extends StatelessWidget {
           ),
           child: child!,
         ),
-        home: const HomeScreen(),
+        home: showStartup ? const StartupScreen() : const HomeScreen(),
       ),
     );
   }
