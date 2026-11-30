@@ -15,7 +15,10 @@ const demoLocation = GeoPoint(demoLatitude, demoLongitude);
 /// - [moveTo] で好きな場所に移動できる
 /// - [simulateWalk] でルートに沿って歩いているふりができる（デモ・音声案内の確認用）
 class FakeLocationService implements LocationService {
-  FakeLocationService({GeoPoint start = demoLocation}) : _current = start;
+  FakeLocationService({this.start = demoLocation}) : _current = start;
+
+  /// 最初にいる場所（[reset] で戻る）
+  final GeoPoint start;
 
   GeoPoint _current;
   final _controller = StreamController<GeoPoint>.broadcast();
@@ -68,6 +71,12 @@ class FakeLocationService implements LocationService {
   }
 
   /// 歩くシミュレーションを止める
+  /// 歩くのをやめて、最初の場所に戻る（デモを何回でも同じ所から始められるように）
+  void reset() {
+    stopWalk();
+    moveTo(start);
+  }
+
   void stopWalk() {
     _walkTimer?.cancel();
     _walkTimer = null;

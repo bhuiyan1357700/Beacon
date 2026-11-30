@@ -153,7 +153,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
   }
 
   void _stopDemoWalk() {
-    Services.demoWalker?.stopWalk();
+    // デモは、案内を終えたら三宮駅付近に戻す（次の案内も同じ所から始まる）
+    Services.demoWalker?.reset();
   }
 
   void _toggleMute() {
@@ -180,7 +181,13 @@ class _NavigationScreenState extends State<NavigationScreen> {
             step: update?.nextStep ?? _firstTurn(plan),
             distanceToStep:
                 update?.distanceToNextStepMeters ?? _firstTurnDistance(plan),
-            message: _error ?? (plan == null ? 'ルートを計算しています…' : null),
+            message:
+                _error ??
+                (plan == null
+                    ? 'ルートを計算しています…'
+                    : (update?.hasArrived ?? false)
+                    ? '到着しました'
+                    : null),
           ),
           Expanded(
             child: Stack(
