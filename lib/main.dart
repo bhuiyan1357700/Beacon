@@ -18,9 +18,17 @@ Future<void> main() async {
 
   // 音声案内は端末の読み上げエンジンを使う
   Services.speech = TtsSpeechService();
-  // デモ：GPS がまだ仮なので、ナビを始めたら 8倍速でルートを歩く
-  // （本物の GPS につないだら、この行を消す）
+  // 現在地：本物の GPS。使えない・神戸市の外ならデモ（三宮駅付近）
+  Services.location = AppLocationService(gps: const GpsLocationService());
+  // デモのときだけ、ナビを始めたら 8倍速でルートを歩く（本物の GPS のときは歩かない）
   Services.simulatedWalkSpeedup = 8;
+  // ルート：アプリに入っている神戸市の道で計算する（電波が無くても動く）。
+  // 読めなかったときだけ、仮のルート（L字）にする
+  try {
+    Services.routes = await OfflineRouteService.load();
+  } on Object catch (e) {
+    debugPrint('道のデータを読めませんでした。仮のルートを使います：$e');
+  }
 
   // はじめての起動なら、位置情報をお願いするスタート画面から始める
   final firstLaunch = await FirstLaunch.isFirstLaunch();

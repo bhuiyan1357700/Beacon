@@ -1,3 +1,4 @@
+import 'app_location_service.dart';
 import 'fakes/fake_location_service.dart';
 import 'fakes/fake_route_service.dart';
 import 'location_service.dart';
@@ -6,10 +7,13 @@ import 'speech_service.dart';
 
 export '../models/evacuation_route.dart';
 export '../models/geo_point.dart';
+export 'app_location_service.dart';
 export 'fakes/fake_location_service.dart';
 export 'fakes/fake_route_service.dart';
 export 'guidance.dart';
+export 'gps_location_service.dart';
 export 'location_service.dart';
+export 'offline_route_service.dart';
 export 'route_service.dart';
 export 'speech_service.dart';
 
@@ -21,8 +25,10 @@ export 'speech_service.dart';
 /// final plan = await Services.routes.planRoute(from: here, to: shelter, disasterType: type);
 /// ```
 ///
-/// 今は仮（Fake）のものが入っている。バックエンドが本物を作ったら、
-/// ここ（または main.dart）で差し替えるだけで、画面のコードは変えなくてよい。
+/// ここでは仮（Fake）のものが入っていて、テストはこのまま使う。
+/// アプリでは main.dart で本物に差し替える：
+/// - 現在地：AppLocationService（GPS。使えない・神戸市の外ならデモの三宮駅付近）
+/// - ルート：OfflineRouteService（アプリに入っている神戸市の道で計算）
 class Services {
   Services._();
 
@@ -35,6 +41,13 @@ class Services {
   /// デモ用：ナビを始めたら、仮の位置情報でルートを自動で歩く（何倍速か）。
   /// null なら歩かない。本物の GPS のときは使われない。
   static double? simulatedWalkSpeedup;
+
+  /// デモのときに、ルートを自動で歩く「仮の位置情報」。本物の GPS のときは null。
+  static FakeLocationService? get demoWalker => switch (location) {
+    final FakeLocationService fake => fake,
+    final AppLocationService app => app.demo,
+    _ => null,
+  };
 
   /// 仮のものに戻す（テスト用）
   static void useFakes() {

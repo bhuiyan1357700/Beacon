@@ -146,17 +146,14 @@ class _NavigationScreenState extends State<NavigationScreen> {
   /// デモ：仮の位置情報のときは、ルートに沿って自動で歩く
   void _startDemoWalk() {
     final speedup = Services.simulatedWalkSpeedup;
-    final location = Services.location;
+    final walker = Services.demoWalker;
     final plan = _plan;
-    if (speedup == null || location is! FakeLocationService || plan == null) {
-      return;
-    }
-    location.simulateWalk(plan.main.points, speedup: speedup);
+    if (speedup == null || walker == null || plan == null) return;
+    walker.simulateWalk(plan.main.points, speedup: speedup);
   }
 
   void _stopDemoWalk() {
-    final location = Services.location;
-    if (location is FakeLocationService) location.stopWalk();
+    Services.demoWalker?.stopWalk();
   }
 
   void _toggleMute() {

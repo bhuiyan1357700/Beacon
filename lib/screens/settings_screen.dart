@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_settings.dart';
 import '../data/shelter_repository.dart';
+import '../services/services.dart';
 import '../theme/app_theme.dart';
 import '../widgets/beacon_app_bar.dart';
 import '../widgets/bottom_nav.dart';
@@ -133,6 +134,30 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ],
             ),
+            // 現在地：本物の GPS か、デモ（三宮駅付近から自動で歩く）か
+            if (Services.location case final AppLocationService location) ...[
+              const _SectionHeader('現在地'),
+              ListenableBuilder(
+                listenable: location,
+                builder: (context, _) => _Group(
+                  children: [
+                    SwitchListTile(
+                      value: location.forceDemo,
+                      onChanged: (v) => location.forceDemo = v,
+                      title: const Text('デモモード', style: _Styles.title),
+                      subtitle: Text(
+                        location.forceDemo
+                            ? '三宮駅付近にいることにして、ナビでは自動で歩きます（発表・練習用）'
+                            : location.usingDemo
+                            ? location.demoReason ?? ''
+                            : '本物の現在地（GPS）を使っています',
+                        style: _Styles.subtitle,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const _SectionHeader('言語'),
             _Group(
               children: [
@@ -170,6 +195,13 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text('保存エリア', style: _Styles.title),
                   subtitle: Text(_wards.join('・'), style: _Styles.subtitle),
                   trailing: const Text('神戸市', style: _Styles.value),
+                ),
+                const ListTile(
+                  title: Text('道（ルート計算）', style: _Styles.title),
+                  subtitle: Text(
+                    '© OpenStreetMap contributors（ODbL）。電波が無くても、アプリの中の道でルートを計算します',
+                    style: _Styles.subtitle,
+                  ),
                 ),
                 const ListTile(
                   title: Text('地図', style: _Styles.title),

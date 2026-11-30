@@ -1,0 +1,9 @@
+[out:json][timeout:600][maxsize:1073741824];
+area["name"="神戸市"]["admin_level"="7"]["boundary"="administrative"]->.kobe;
+way(area.kobe)["highway"]
+  ["highway"!~"^(motorway|motorway_link|trunk_link|construction|proposed|abandoned|raceway|bus_guideway|platform|elevator)$"]
+  ["foot"!~"^(no|private)$"]
+  ["access"!~"^(no|private)$"]
+  ["area"!="yes"];
+(._;>;);
+out skel qt;

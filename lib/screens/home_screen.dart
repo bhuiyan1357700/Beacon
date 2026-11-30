@@ -148,6 +148,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final typeNote = ShelterRepository.typeNote(_type);
     return [
       const _OfflineStatus(),
+      // デモ（三宮駅付近）の現在地を使っているときは、そう書く
+      if (Services.location case final AppLocationService location)
+        ListenableBuilder(
+          listenable: location,
+          builder: (context, _) => location.usingDemo
+              ? Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.m),
+                  child: NoticeBox.info(
+                    location.demoReason ?? 'デモ（三宮駅付近）で表示しています',
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
       const SizedBox(height: AppSpace.l),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -181,7 +194,9 @@ class _HomeScreenState extends State<HomeScreen> {
       const SizedBox(height: AppSpace.l),
       ShelterCard(
         heading: '最寄りの避難所（${_type.shortLabel}）',
-        name: m?.shelter.name ?? '対応する避難所が見つかりません',
+        name:
+            m?.shelter.name ??
+            (_here == null ? '現在地を確認しています…' : '対応する避難所が見つかりません'),
         distanceMeters: m?.distanceMeters,
         actionLabel: m == null ? null : 'ここまで案内',
         onAction: m == null ? null : () => _guideTo(m),

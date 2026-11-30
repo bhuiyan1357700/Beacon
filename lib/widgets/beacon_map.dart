@@ -212,7 +212,7 @@ class _BeaconMapState extends State<BeaconMap> {
               ),
             ),
           ),
-        // 国土地理院タイルの利用条件：出典の表示
+        // 国土地理院タイルと OpenStreetMap（ルートの道）の利用条件：出典の表示
         Positioned(
           left: 0,
           bottom: 0,
@@ -223,7 +223,7 @@ class _BeaconMapState extends State<BeaconMap> {
             ),
             color: Colors.white.withValues(alpha: 0.85),
             child: const Text(
-              '出典：国土地理院',
+              '出典：国土地理院・道 © OpenStreetMap',
               style: TextStyle(
                 fontSize: AppFontSize.caption,
                 color: AppColors.textSub,
