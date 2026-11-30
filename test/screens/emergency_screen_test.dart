@@ -73,7 +73,7 @@ void main() {
       const EmergencyScreen(disasterType: DisasterType.earthquake),
     );
     expect(find.text('体験'), findsOneWidget);
-    expect(find.text('震度6強（想定）'), findsOneWidget);
+    expect(find.text('震度6強・神戸市中央区'), findsOneWidget);
   });
 
   testWidgets('本番（今すぐ避難する）では想定の警報を出さない', (tester) async {
@@ -85,7 +85,7 @@ void main() {
       ),
     );
     expect(find.text('体験'), findsNothing);
-    expect(find.textContaining('想定'), findsNothing);
+    expect(find.text('震度6強・神戸市中央区'), findsNothing);
     expect(find.text('シミュレーションを終了'), findsNothing);
   });
 }
