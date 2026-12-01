@@ -179,7 +179,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 for (final (i, m) in matches.indexed) ...[
-                  _ShelterRow(match: m, dark: i == 0, onTap: () => _guideTo(m)),
+                  _ShelterRow(
+                    match: m,
+                    type: _type,
+                    dark: i == 0,
+                    onTap: () => _guideTo(m),
+                  ),
                   const SizedBox(height: 10),
                 ],
                 if (ShelterRepository.typeNote(_type) case final note?) ...[
@@ -210,11 +215,13 @@ class _HomeScreenState extends State<HomeScreen> {
 class _ShelterRow extends StatelessWidget {
   const _ShelterRow({
     required this.match,
+    required this.type,
     required this.dark,
     required this.onTap,
   });
 
   final ShelterMatch match;
+  final DisasterType type;
   final bool dark;
   final VoidCallback onTap;
 
@@ -226,75 +233,102 @@ class _ShelterRow extends StatelessWidget {
     final (number, unit) = meters < 1000
         ? ('${meters.round()}', 'm')
         : ((meters / 1000).toStringAsFixed(1), 'km');
+    // 注意して使う避難所（神戸市データの「△」）は、理由を名前の下に書く
+    final caution = match.caution
+        ? (match.shelter.note.isEmpty
+              ? '${type.shortLabel}のときは注意して利用してください'
+              : match.shelter.note)
+        : null;
+    final row = Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                dark
+                    ? 'いちばん近い ・ ${formatWalkTime(meters)}'
+                    : formatWalkTime(meters),
+                style: Mono.text(13, color: sub),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                match.shelter.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Mono.text(17, weight: 500, color: fg),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        // 距離はカードの右端にそろえる（文字が大きいときは小さくなる）
+        Expanded(
+          flex: 2,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (match.caution)
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 18,
+                  color: Mono.red,
+                )
+              else
+                const SizedBox(height: 18),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: number,
+                        style: Mono.text(40, weight: 500, color: fg, height: 1),
+                      ),
+                      TextSpan(
+                        text: unit,
+                        style: Mono.text(18, weight: 500, color: fg),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
     return MonoCard(
       dark: dark,
       onTap: onTap,
       padding: const EdgeInsets.fromLTRB(24, 18, 20, 18),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: Column(
+      child: caution == null
+          ? row
+          : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  dark
-                      ? 'いちばん近い ・ ${formatWalkTime(meters)}'
-                      : formatWalkTime(meters),
-                  style: Mono.text(13, color: sub),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  match.shelter.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Mono.text(17, weight: 500, color: fg),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          // 距離はカードの右端にそろえる（文字が大きいときは小さくなる）
-          Expanded(
-            flex: 2,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (match.caution)
-                  const Icon(
-                    Icons.warning_amber_rounded,
-                    size: 18,
-                    color: Mono.red,
-                  )
-                else
-                  const SizedBox(height: 18),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: number,
-                          style: Mono.text(
-                            40,
-                            weight: 500,
-                            color: fg,
-                            height: 1,
-                          ),
-                        ),
-                        TextSpan(
-                          text: unit,
-                          style: Mono.text(18, weight: 500, color: fg),
-                        ),
-                      ],
+                row,
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: dark ? Mono.white : Mono.red,
                     ),
-                  ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        caution,
+                        style: Mono.text(13, color: fg, height: 1.5),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

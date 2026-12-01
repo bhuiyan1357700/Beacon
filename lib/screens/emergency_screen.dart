@@ -293,6 +293,31 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     const SizedBox(height: 10),
                   ],
                 ],
+                const SizedBox(height: 28),
+                Text('もしものとき', style: Mono.text(13, color: _c.sub)),
+                const SizedBox(height: 10),
+                const IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _ToolCard(
+                          icon: Icons.campaign_rounded,
+                          title: '埋もれた時のアラーム',
+                          note: '準備中',
+                        ),
+                      ),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: _ToolCard(
+                          icon: Icons.favorite_rounded,
+                          title: '無事ですを送る',
+                          note: '準備中',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 18),
                 Center(
                   child: TextButton(
@@ -412,3 +437,50 @@ class _BlackPill extends StatelessWidget {
 
 /// 緊急モードの色（この画面はいつも緊急モードの暗いテーマ）
 const _c = MonoColors.dark;
+
+/// 「もしものとき」の道具（アラーム・無事ですを送る）。[onTap] が無いものは準備中。
+class _ToolCard extends StatelessWidget {
+  const _ToolCard({
+    required this.icon,
+    required this.title,
+    this.note,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? note;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = onTap != null;
+    return Semantics(
+      button: ready,
+      child: MonoCard(
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: ready ? _c.ink : _c.sub, size: 28),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              style: Mono.text(
+                16,
+                weight: 600,
+                color: ready ? _c.ink : _c.sub,
+                height: 1.35,
+              ),
+            ),
+            if (note case final n?) ...[
+              const SizedBox(height: 4),
+              Text(n, style: Mono.text(12, color: _c.sub)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

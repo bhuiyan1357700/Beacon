@@ -333,16 +333,19 @@ class _NavigationScreenState extends State<NavigationScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         MonoRoundButton(
                           icon: _muted ? Icons.volume_off : Icons.volume_up,
                           label: _muted ? '音を出す' : '消音',
+                          caption: _muted ? '音声案内 OFF' : '音声案内 ON',
                           onTap: _toggleMute,
                         ),
                         const SizedBox(width: 8),
                         MonoRoundButton(
                           icon: Icons.close,
                           label: '案内を終了',
+                          caption: '終了',
                           dark: true,
                           size: 64,
                           onTap: () => Navigator.of(context).pop(),
@@ -351,6 +354,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
                         MonoRoundButton(
                           icon: _showMap ? Icons.notes : Icons.public,
                           label: _showMap ? '案内' : '地図',
+                          caption: _showMap ? '案内を見る' : '地図を見る',
                           onTap: () => setState(() => _showMap = !_showMap),
                         ),
                       ],

@@ -12,11 +12,13 @@ import 'package:beacon/screens/emergency_screen.dart';
 import 'package:beacon/screens/home_screen.dart';
 import 'package:beacon/screens/map_screen.dart';
 import 'package:beacon/screens/navigation_screen.dart';
+import 'package:beacon/mono/mono_widgets.dart';
 import 'package:beacon/screens/settings_screen.dart';
 import 'package:beacon/screens/startup_screen.dart';
 import 'package:beacon/services/polyline.dart';
 import 'package:beacon/services/services.dart';
 import 'package:beacon/services/shelter_finder.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'test_helpers.dart';
@@ -49,6 +51,7 @@ void main() {
       expect(find.textContaining('オフラインOK'), findsOneWidget);
       for (final label in ['ホーム', '体験', '設定']) {
         expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+        expect(find.text(label), findsWidgets, reason: '$label の文字も出す');
       }
     });
 
@@ -129,6 +132,9 @@ void main() {
       expect(find.text('ここまで案内する'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('シミュレーションを終了'), 200);
       expect(find.text('シミュレーションを終了'), findsOneWidget);
+      // もしものときの道具
+      expect(find.text('埋もれた時のアラーム'), findsOneWidget);
+      expect(find.text('無事ですを送る'), findsOneWidget);
     });
 
     testWidgets('本番（今すぐ避難する）では「体験」と想定の警報を出さない', (tester) async {
@@ -188,9 +194,11 @@ void main() {
         tester,
         NavigationScreen(match: match, disasterType: DisasterType.earthquake),
       );
+      expect(find.text('音声案内 ON'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('消音'));
       await tester.pump();
       expect(find.bySemanticsLabel('音を出す'), findsOneWidget);
+      expect(find.text('音声案内 OFF'), findsOneWidget);
     });
 
     testWidgets('地図に切り替えられる', (tester) async {
@@ -251,10 +259,54 @@ void main() {
 
     testWidgets('文字の大きさを「最大」にできる', (tester) async {
       await pumpScreen(tester, const SettingsScreen());
-      expect(find.text('設定'), findsOneWidget);
+      expect(find.widgetWithText(MonoTitle, '設定'), findsOneWidget);
       await tester.tap(find.text('最大'));
       await tester.pump();
       expect(AppSettings.instance.fontSize, FontSizeLevel.max);
+    });
+
+    testWidgets('フリガナ・言語・データ・体験モードの説明がある', (tester) async {
+      await pumpScreen(tester, const SettingsScreen());
+      expect(find.text('フリガナ'), findsOneWidget);
+      expect(find.text('言語'), findsOneWidget);
+      await tester.tap(find.text('フリガナ'));
+      await tester.pump();
+      expect(AppSettings.instance.furigana, isFalse);
+      AppSettings.instance.furigana = true;
+
+      final page = find.byType(Scrollable).first;
+
+      await tester.scrollUntilVisible(
+        find.text('保存エリア'),
+        200,
+        scrollable: page,
+      );
+      expect(find.textContaining('東灘区'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('最新のデータを確認'),
+        200,
+        scrollable: page,
+      );
+      await tester.tap(find.text('最新のデータを確認'));
+      await tester.pump();
+      expect(find.textContaining('ネットからの更新は準備中です'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('テレビ・ラジオ'),
+        200,
+        scrollable: page,
+      );
+      expect(find.text('体験モードについて'), findsOneWidget);
+    });
+
+    testWidgets('言語は日本語だけ選べる（ほかは準備中）', (tester) async {
+      await pumpScreen(tester, const SettingsScreen());
+      await tester.tap(find.text('言語'));
+      await tester.pumpAndSettle();
+      expect(find.text('English'), findsOneWidget);
+      expect(find.text('準備中'), findsWidgets);
+      await tester.tap(find.text('English'));
+      await tester.pumpAndSettle();
+      expect(AppSettings.instance.language, AppLanguage.japanese);
     });
   });
 

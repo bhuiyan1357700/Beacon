@@ -8,8 +8,64 @@ import '../mono/mono_widgets.dart';
 import '../services/services.dart';
 
 /// 設定（Beacon Mono）
+///
+/// - 文字の大きさ・フリガナ・言語（フリガナと日本語以外の言語は「準備中」）
+/// - デモモード（現在地）
+/// - 避難所・道・地図のデータ（出典・時点・保存エリア）と、最新のデータの確認
+/// - 体験モードについて
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  // 神戸市の9区（避難所データもこの9区）
+  static const _wards = [
+    '東灘区',
+    '灘区',
+    '中央区',
+    '兵庫区',
+    '北区',
+    '長田区',
+    '須磨区',
+    '垂水区',
+    '西区',
+  ];
+
+  void _checkData(BuildContext context) {
+    final status = ShelterRepository.usingSampleData
+        ? '今は仮のデータで動いています。'
+        : '避難所データは${ShelterRepository.dataLabel ?? ''}です。';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('$status ネットからの更新は準備中です。')));
+  }
+
+  Future<void> _pickLanguage(BuildContext context) async {
+    final settings = AppSettings.instance;
+    final picked = await showModalBottomSheet<AppLanguage>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: RadioGroup<AppLanguage>(
+          groupValue: settings.language,
+          onChanged: (lang) => Navigator.of(context).pop(lang),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final lang in AppLanguage.values)
+                RadioListTile<AppLanguage>(
+                  value: lang,
+                  title: Text(lang.label, style: Mono.text(18, weight: 500)),
+                  subtitle: lang == AppLanguage.japanese
+                      ? null
+                      : Text('準備中', style: Mono.text(13, color: Mono.sub)),
+                  enabled: lang == AppLanguage.japanese,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null) settings.language = picked;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +101,41 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
+            _SwitchCard(
+              title: 'フリガナ',
+              body: '漢字に読みがなをつけます（準備中）',
+              value: settings.furigana,
+              onChanged: (v) => settings.furigana = v,
+            ),
+            const SizedBox(height: 10),
+            MonoCard(
+              onTap: () => _pickLanguage(context),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('言語', style: Mono.text(13, color: Mono.sub)),
+                        const SizedBox(height: 4),
+                        Text(
+                          settings.language.label,
+                          style: Mono.text(20, weight: 500),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '日本語以外は準備中です',
+                          style: Mono.text(13, color: Mono.sub),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: Mono.ink),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
+            const _SectionLabel('現在地'),
             if (Services.location case final AppLocationService location)
               ListenableBuilder(
                 listenable: location,
@@ -103,14 +194,18 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 28),
+            const _SectionLabel('避難所・地図データ'),
             _InfoCard(
               label: '避難所',
               title: '${ShelterRepository.shelters.length}か所',
-              body:
-                  '${ShelterRepository.source ?? ''}'
-                  '${ShelterRepository.dataLabel == null ? '' : '・${ShelterRepository.dataLabel}'}',
+              body: ShelterRepository.usingSampleData
+                  ? '仮データ（実在しません）'
+                  : '${ShelterRepository.source ?? ''}'
+                        '${ShelterRepository.dataLabel == null ? '' : '・${ShelterRepository.dataLabel}'}',
             ),
+            const SizedBox(height: 10),
+            _InfoCard(label: '保存エリア', title: '神戸市', body: _wards.join('・')),
             const SizedBox(height: 10),
             const _InfoCard(
               label: '道（ルート計算）',
@@ -123,10 +218,28 @@ class SettingsScreen extends StatelessWidget {
               title: '国土地理院',
               body: '淡色地図を白黒で表示。一度見た場所は、電波が無くても表示できます',
             ),
-            const SizedBox(height: 20),
-            Text(
-              '「体験」は防災訓練や防災学習のための機能です。実際の緊急速報や警報とは連携していません。',
-              style: Mono.text(13, color: Mono.sub, height: 1.6),
+            const SizedBox(height: 10),
+            MonoCard(
+              onTap: () => _checkData(context),
+              child: Row(
+                children: [
+                  const Icon(Icons.sync_rounded, color: Mono.ink),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text('最新のデータを確認', style: Mono.text(18, weight: 500)),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: Mono.ink),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
+            const _SectionLabel('体験モードについて'),
+            MonoCard(
+              child: Text(
+                '「体験」は防災訓練や防災学習のための機能です。実際の緊急速報や警報とは連携していません。'
+                '本当の災害のときは、テレビ・ラジオ・自治体からの情報も確認してください。',
+                style: Mono.text(15, height: 1.6),
+              ),
             ),
           ],
         ),
@@ -157,6 +270,66 @@ class _InfoCard extends StatelessWidget {
           Text(title, style: Mono.text(24, weight: 500)),
           const SizedBox(height: 6),
           Text(body, style: Mono.text(13, color: Mono.sub, height: 1.5)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 区切りの見出し（小さな灰色の文字）
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 10),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: Mono.text(14, weight: 600, color: Mono.sub)),
+      ),
+    );
+  }
+}
+
+/// ON/OFF を切りかえるカード（カードのどこを押しても切りかわる）
+class _SwitchCard extends StatelessWidget {
+  const _SwitchCard({
+    required this.title,
+    required this.body,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String body;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return MonoCard(
+      onTap: () => onChanged(!value),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value ? 'ON' : 'OFF',
+                  style: Mono.text(13, color: Mono.sub),
+                ),
+                const SizedBox(height: 4),
+                Text(title, style: Mono.text(20, weight: 500)),
+                const SizedBox(height: 4),
+                Text(body, style: Mono.text(13, color: Mono.sub, height: 1.5)),
+              ],
+            ),
+          ),
+          Switch(value: value, onChanged: onChanged),
         ],
       ),
     );

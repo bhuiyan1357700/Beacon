@@ -49,12 +49,16 @@ class MonoRoundButton extends StatelessWidget {
     this.onTap,
     this.dark = false,
     this.size = 56,
+    this.caption,
   });
 
   final IconData icon;
 
-  /// 読み上げ用の名前（画面には出さない）
+  /// 読み上げ用の名前（[caption] が無ければ、画面には出さない）
   final String label;
+
+  /// 丸の下に出す短い文字（アイコンだけでは分かりにくい人のため）
+  final String? caption;
   final VoidCallback? onTap;
   final bool dark;
   final double size;
@@ -62,7 +66,7 @@ class MonoRoundButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = MonoColors.of(context);
-    return Semantics(
+    final circle = Semantics(
       button: true,
       label: label,
       child: Material(
@@ -78,6 +82,23 @@ class MonoRoundButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+    final text = caption;
+    if (text == null) return circle;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        circle,
+        const SizedBox(height: 4),
+        // 読み上げは丸のほうの名前で行うので、ここは読まない
+        ExcludeSemantics(
+          child: Text(
+            text,
+            maxLines: 1,
+            style: Mono.text(12, weight: 600, color: c.ink),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -178,6 +199,7 @@ class MonoNavBar extends StatelessWidget {
                     child: MonoRoundButton(
                       icon: _items[tab]!.$1,
                       label: _items[tab]!.$2,
+                      caption: _items[tab]!.$2,
                       dark: tab == current,
                       onTap: () => onTap(tab),
                     ),
