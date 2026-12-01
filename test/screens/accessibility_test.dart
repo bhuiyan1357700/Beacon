@@ -8,6 +8,7 @@
 
 import 'package:beacon/data/sample_shelters.dart';
 import 'package:beacon/models/disaster_type.dart';
+import 'package:beacon/screens/alarm_screen.dart';
 import 'package:beacon/screens/arrival_screen.dart';
 import 'package:beacon/screens/disaster_select_screen.dart';
 import 'package:beacon/screens/emergency_screen.dart';
@@ -35,6 +36,7 @@ final _screens = <String, Widget Function()>{
   ),
   '到着': () => ArrivalScreen(shelter: sampleShelters.first),
   '設定': () => const SettingsScreen(),
+  'アラーム': () => const AlarmScreen(practice: true),
 };
 
 /// スマホと同じ大きさ（412×917）で、文字の大きさ [textScale] で表示する

@@ -41,6 +41,9 @@ dependencies:
   path_provider: ^2.1.6
   path: ^1.9.1
   geolocator: ^14.1.2
+  audioplayers: ^6.8.1
+  vibration: ^3.2.1
+  wakelock_plus: ^1.8.0
 
 dev_dependencies:
   flutter_test:

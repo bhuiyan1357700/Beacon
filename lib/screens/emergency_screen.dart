@@ -8,6 +8,7 @@ import '../mono/mono_widgets.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
 import '../widgets/beacon_map.dart';
+import 'alarm_screen.dart';
 import 'navigation_screen.dart';
 
 /// 緊急モード（Beacon Mono）。
@@ -296,7 +297,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 const SizedBox(height: 28),
                 Text('もしものとき', style: Mono.text(13, color: _c.sub)),
                 const SizedBox(height: 10),
-                const IntrinsicHeight(
+                IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -304,11 +305,17 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                         child: _ToolCard(
                           icon: Icons.campaign_rounded,
                           title: '埋もれた時のアラーム',
-                          note: '準備中',
+                          note: '音・振動・光で知らせる',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  AlarmScreen(practice: widget.practice),
+                            ),
+                          ),
                         ),
                       ),
-                      SizedBox(width: 10),
-                      Expanded(
+                      const SizedBox(width: 10),
+                      const Expanded(
                         child: _ToolCard(
                           icon: Icons.favorite_rounded,
                           title: '無事ですを送る',
