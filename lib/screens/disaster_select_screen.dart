@@ -2,203 +2,171 @@ import 'package:flutter/material.dart';
 
 import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
-import '../theme/app_theme.dart';
-import '../widgets/beacon_app_bar.dart';
-import '../widgets/bottom_nav.dart';
-import '../widgets/disaster_tile.dart';
+import '../mono/mono_nav.dart';
+import '../mono/mono_theme.dart';
+import '../mono/mono_widgets.dart';
 import 'emergency_screen.dart';
 
-/// 災害を選ぶ画面。押すと、その災害の緊急モード画面になる。
+/// 災害を選ぶ（Beacon Mono）。参考：World Time の一覧。
 ///
-/// 災害ごとに1つのボタン（2列）。神戸でまず備える4つは大きく（まずやること付き）、
-/// その他の災害は小さく並べる。
-/// - 下メニューの「体験」から開いたとき（[practice] = true）は「体験モード」の帯を出す
-/// - ホームの「今すぐ避難する」から開いたときは出さない
-/// - 対応する避難所が1つも無い災害（神戸市の火山現象など）は押せない
+/// 1行に1つの災害：左に「まずやること」と名前、右に対応する避難所の数を大きく。
+/// 体験（練習）のときは、上に黒い札「体験モード」。
 class DisasterSelectScreen extends StatelessWidget {
   const DisasterSelectScreen({super.key, this.practice = true});
 
-  /// 体験（練習）モードか
   final bool practice;
 
-  /// 神戸でよく起きる・備えておく災害（先に、大きく出す）
-  static const _main = [
-    DisasterType.earthquake,
-    DisasterType.tsunami,
-    DisasterType.flood,
-    DisasterType.landslide,
-  ];
-
-  /// まずやること（1行）
   static String _hint(DisasterType type) => switch (type) {
     DisasterType.earthquake => '身を守ってから避難',
     DisasterType.tsunami => 'すぐ高い場所へ。戻らない',
     DisasterType.flood => '川から離れ、早めに避難',
     DisasterType.landslide => 'がけや斜面から離れる',
-    _ => '',
+    DisasterType.stormSurge => '海岸から離れ、高い所へ',
+    DisasterType.fire => '風上の広い場所へ',
+    DisasterType.inlandFlood => '低い土地や地下から離れる',
+    DisasterType.volcano => '神戸市の指定なし',
   };
 
-  @override
-  Widget build(BuildContext context) {
-    final others = [
-      for (final type in DisasterType.displayOrder)
-        if (!_main.contains(type)) type,
-    ];
-
-    VoidCallback? open(DisasterType type) => _count(type) == 0
-        ? null
-        : () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  EmergencyScreen(disasterType: type, practice: practice),
-            ),
-          );
-
-    return Scaffold(
-      appBar: const BeaconAppBar(title: '災害を選ぶ'),
-      bottomNavigationBar: BeaconBottomNav(
-        current: practice ? AppTab.practice : AppTab.home,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.screen,
-          AppSpace.l,
-          AppSpace.screen,
-          AppSpace.xl,
-        ),
-        children: [
-          if (practice) ...[
-            const _PracticeBanner(),
-            const SizedBox(height: AppSpace.xl),
-          ],
-          Text(
-            practice
-                ? '練習したい災害を選んでください。警報が出たときの画面になります。'
-                : 'いま起きている災害を選んでください。対応した避難所だけを案内します。',
-            style: const TextStyle(
-              fontSize: AppFontSize.body,
-              height: 1.5,
-              color: AppColors.textSub,
-            ),
-          ),
-          const SizedBox(height: AppSpace.m),
-          _TwoColumns(
-            gap: AppSpace.m,
-            children: [
-              for (final type in _main)
-                DisasterTile(
-                  type: type,
-                  detail: '${_count(type)}か所',
-                  hint: _hint(type),
-                  onTap: open(type),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.xl),
-          const Text(
-            'その他の災害',
-            style: TextStyle(
-              fontSize: AppFontSize.body,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textSub,
-            ),
-          ),
-          const SizedBox(height: AppSpace.s),
-          _TwoColumns(
-            gap: AppSpace.s,
-            children: [
-              for (final type in others)
-                DisasterTile.small(
-                  type: type,
-                  detail: _count(type) > 0 ? '${_count(type)}か所' : '神戸市の指定なし',
-                  onTap: open(type),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 対応する避難所の数
   static int _count(DisasterType type) =>
       ShelterRepository.shelters.where((s) => s.supports(type)).length;
-}
-
-/// 2列に並べる（同じ行は同じ高さ）
-class _TwoColumns extends StatelessWidget {
-  const _TwoColumns({required this.children, required this.gap});
-
-  final List<Widget> children;
-  final double gap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final list = ListView(
+      padding: const EdgeInsets.fromLTRB(Mono.side, 20, Mono.side, 24),
       children: [
-        for (var i = 0; i < children.length; i += 2)
-          Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : gap),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: children[i]),
-                  SizedBox(width: gap),
-                  Expanded(
-                    child: i + 1 < children.length
-                        ? children[i + 1]
-                        : const SizedBox.shrink(),
+        Row(
+          children: [
+            if (!practice)
+              MonoRoundButton(
+                icon: Icons.arrow_back,
+                label: '戻る',
+                onTap: () => Navigator.of(context).pop(),
+              ),
+            const SizedBox(width: 12),
+            if (practice)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Mono.ink,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '体験モード ・ これは練習です',
+                      style: Mono.text(13, weight: 500, color: Mono.white),
+                    ),
                   ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        MonoTitle(practice ? '体験' : '災害を選ぶ'),
+        const SizedBox(height: 6),
+        Text(
+          practice ? '練習したい災害を選ぶと、警報が出たときの画面になります' : 'いま起きている災害を選んでください',
+          style: Mono.text(13, color: Mono.sub),
+        ),
+        const SizedBox(height: 20),
+        for (final type in DisasterType.displayOrder) ...[
+          _DisasterRow(
+            type: type,
+            count: _count(type),
+            hint: _hint(type),
+            onTap: _count(type) == 0
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => EmergencyScreen(
+                        disasterType: type,
+                        practice: practice,
+                      ),
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+    if (!practice) return Scaffold(body: SafeArea(child: list));
+    return MonoTabScaffold(tab: MonoTab.practice, body: list);
+  }
+}
+
+class _DisasterRow extends StatelessWidget {
+  const _DisasterRow({
+    required this.type,
+    required this.count,
+    required this.hint,
+    required this.onTap,
+  });
+
+  final DisasterType type;
+  final int count;
+  final String hint;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: onTap == null ? 0.45 : 1,
+      child: MonoCard(
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(20, 16, 22, 16),
+        child: Row(
+          children: [
+            // その災害の色（色と名前の両方で分かるように）
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: type.color.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(type.icon, color: type.color, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              flex: 3,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(hint, style: Mono.text(12, color: Mono.sub)),
+                  const SizedBox(height: 2),
+                  Text(type.shortLabel, style: Mono.text(19, weight: 500)),
                 ],
               ),
             ),
-          ),
-      ],
-    );
-  }
-}
-
-/// 体験モードの帯（落ち着いた色で、でもはっきり。アイコンと文字で伝える）
-class _PracticeBanner extends StatelessWidget {
-  const _PracticeBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.l),
-      decoration: BoxDecoration(
-        color: AppColors.cautionBackground,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.school_outlined, color: AppColors.caution),
-          SizedBox(width: AppSpace.m),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '体験モード',
-                  style: TextStyle(
-                    fontSize: AppFontSize.label,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.caution,
+            // 数字はカードの右端にそろえる（入りきらなければ小さくする）
+            Expanded(
+              flex: 2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '$count',
+                        style: Mono.text(34, weight: 500, height: 1),
+                      ),
+                      TextSpan(
+                        text: 'か所',
+                        style: Mono.text(13, color: Mono.sub),
+                      ),
+                    ],
                   ),
                 ),
-                SizedBox(height: AppSpace.xs),
-                Text(
-                  'これは練習です。実際の警報ではありません。',
-                  style: TextStyle(
-                    fontSize: AppFontSize.body,
-                    color: AppColors.caution,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

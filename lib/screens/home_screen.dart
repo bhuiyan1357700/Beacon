@@ -2,24 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
+import '../mono/mono_nav.dart';
+import '../mono/mono_theme.dart';
+import '../mono/mono_widgets.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
-import '../theme/app_theme.dart';
-import '../widgets/beacon_app_bar.dart';
-import '../widgets/beacon_button.dart';
 import '../widgets/beacon_map.dart';
-import '../widgets/bottom_nav.dart';
-import '../widgets/notice_box.dart';
-import '../widgets/shelter_card.dart';
 import 'disaster_select_screen.dart';
+import 'map_screen.dart';
 import 'navigation_screen.dart';
 
-/// ホーム画面（通常モード）。Figma「ホーム v2」。
+/// ホーム（Beacon Mono）。参考：World Time の一覧。
 ///
-/// - オフライン準備OKの表示
-/// - 災害の種類を選ぶと、その災害に対応した避難所だけを地図と下のカードに出す
-/// - 最寄りの避難所カード＋「ここまで案内」→ ナビ画面
-/// - 「今すぐ避難する」→ 災害を選ぶ画面
+/// - 上：災害のアイコンを重ねた列（押すと切り替え）と、地図のボタン
+/// - 大きなタイトル「Beacon」と、データの説明
+/// - 近い避難所の一覧。いちばん近い避難所は黒いカード。押すと道案内
+/// - 「今すぐ避難する」（赤）
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -28,12 +26,14 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  /// ボタンとして見せる災害（残りは「その他」の中）
-  static const _quickTypes = [
+  static const _types = [
     DisasterType.earthquake,
     DisasterType.tsunami,
     DisasterType.flood,
     DisasterType.landslide,
+    DisasterType.stormSurge,
+    DisasterType.fire,
+    DisasterType.inlandFlood,
   ];
 
   DisasterType _type = DisasterType.earthquake;
@@ -50,7 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final here = await Services.location.currentPosition();
       if (mounted) setState(() => _here = here);
     } on LocationUnavailableException {
-      // 位置が取れないときは地図に避難所だけ出す
+      // 位置が取れないときは一覧を出さない
     }
   }
 
@@ -58,29 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final here = _here;
     if (here == null) return const [];
     return ShelterFinder(ShelterRepository.shelters)
-        .nearestFor(_type, here.latitude, here.longitude, limit: 10);
-  }
-
-  Future<void> _pickOtherType() async {
-    final picked = await showModalBottomSheet<DisasterType>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final type in DisasterType.displayOrder)
-              if (!_quickTypes.contains(type))
-                ListTile(
-                  leading: Icon(type.icon, color: type.color),
-                  title: Text(type.label),
-                  onTap: () => Navigator.of(context).pop(type),
-                ),
-          ],
-        ),
-      ),
-    );
-    if (picked != null) setState(() => _type = picked);
+        .nearestFor(_type, here.latitude, here.longitude, limit: 3);
   }
 
   void _guideTo(ShelterMatch match) {
@@ -94,256 +72,259 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final matches = _matches;
-    final map = ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.largeCard),
-      child: BeaconMap(
-        position: _here,
-        pins: [for (final m in matches) m.shelter.location],
-        onLocate: _locate,
-      ),
-    );
-    return Scaffold(
-      appBar: const BeaconAppBar(title: 'Beacon'),
-      bottomNavigationBar: const BeaconBottomNav(current: AppTab.home),
-      // 地図は最大400の高さで、入りきらない分だけ小さくする。
-      // 「今すぐ避難する」がいつも画面の中に見えるように。
-      // 小さい画面や、文字を大きくしているときはスクロールにする。
-      body: LayoutBuilder(
-        builder: (context, box) {
-          final bigText = MediaQuery.textScalerOf(context).scale(1) > 1.2;
-          final roomy = box.maxHeight >= 560 && !bigText;
-          final children = _content(
-            matches,
-            roomy
-                ? Flexible(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 400),
-                      child: map,
+    final location = Services.location;
+    return MonoTabScaffold(
+      tab: MonoTab.home,
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(Mono.side, 20, Mono.side, 16),
+              children: [
+                Row(
+                  children: [
+                    const Expanded(child: MonoTitle('Beacon')),
+                    MonoRoundButton(
+                      icon: Icons.public,
+                      label: '地図',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => MapScreen(disasterType: _type),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${_type.shortLabel}の避難所 ・ 神戸市 '
+                  '${ShelterRepository.shelters.length}か所 ・ オフラインOK',
+                  style: Mono.text(13, color: Mono.sub),
+                ),
+                const SizedBox(height: 16),
+                // 災害は、その災害の色と名前のチップで選ぶ（色と文字の両方で分かる。Kairi の提案）
+                DisasterChips(
+                  types: _types,
+                  selected: _type,
+                  onSelect: (t) => setState(() => _type = t),
+                ),
+                if (location case final AppLocationService app)
+                  ListenableBuilder(
+                    listenable: app,
+                    builder: (context, _) => app.usingDemo
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: MonoNote(
+                              app.demoReason ?? 'デモ（三宮駅付近）',
+                              icon: Icons.near_me_outlined,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                const SizedBox(height: 20),
+                // 白黒の地図：現在地と、近い避難所。押すと大きな地図の画面へ
+                Semantics(
+                  button: true,
+                  label: '地図を大きく見る',
+                  child: GestureDetector(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => MapScreen(disasterType: _type),
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(Mono.radius),
+                      child: SizedBox(
+                        height: 240,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: BeaconMap(
+                                  position: _here,
+                                  pins: [
+                                    for (final m in matches) m.shelter.location,
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const Positioned(
+                              top: 12,
+                              right: 12,
+                              child: MonoRoundButton(
+                                icon: Icons.open_in_full,
+                                label: '地図を大きく見る',
+                                size: 48,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (_here == null)
+                  MonoCard(
+                    child: Text(
+                      '現在地を確認しています…',
+                      style: Mono.text(16, color: Mono.sub),
                     ),
                   )
-                : SizedBox(height: 260, child: map),
-          );
-          const padding = EdgeInsets.fromLTRB(
-            AppSpace.screen,
-            AppSpace.m,
-            AppSpace.screen,
-            AppSpace.l,
-          );
-          return roomy
-              ? Padding(
-                  padding: padding,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: children,
+                else if (matches.isEmpty)
+                  MonoCard(
+                    child: Text(
+                      '${_type.shortLabel}に対応する避難所が近くにありません',
+                      style: Mono.text(16, color: Mono.sub),
+                    ),
                   ),
-                )
-              : ListView(padding: padding, children: children);
-        },
-      ),
-    );
-  }
-
-  List<Widget> _content(List<ShelterMatch> matches, Widget map) {
-    final m = matches.isEmpty ? null : matches.first;
-    final typeNote = ShelterRepository.typeNote(_type);
-    return [
-      const _OfflineStatus(),
-      // デモ（三宮駅付近）の現在地を使っているときは、そう書く
-      if (Services.location case final AppLocationService location)
-        ListenableBuilder(
-          listenable: location,
-          builder: (context, _) => location.usingDemo
-              ? Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.m),
-                  child: NoticeBox.info(
-                    location.demoReason ?? 'デモ（三宮駅付近）で表示しています',
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      const SizedBox(height: AppSpace.l),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final type in [
-              ..._quickTypes,
-              if (!_quickTypes.contains(_type)) _type,
-            ])
-              Padding(
-                padding: const EdgeInsets.only(right: AppSpace.s),
-                child: _TypeChip(
-                  label: type.shortLabel,
-                  color: type.color,
-                  selected: type == _type,
-                  onTap: () => setState(() => _type = type),
+                for (final (i, m) in matches.indexed) ...[
+                  _ShelterRow(match: m, dark: i == 0, onTap: () => _guideTo(m)),
+                  const SizedBox(height: 10),
+                ],
+                if (ShelterRepository.typeNote(_type) case final note?) ...[
+                  const SizedBox(height: 4),
+                  MonoNote(note),
+                ],
+              ],
+            ),
+          ),
+          // 「今すぐ避難する」はスクロールしなくても いつも見えるように、下に固定する
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Mono.side, 8, Mono.side, 4),
+            child: _EvacuateButton(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const DisasterSelectScreen(practice: false),
                 ),
               ),
-            _TypeChip(
-              label: 'その他',
-              color: AppColors.textSub,
-              selected: false,
-              trailing: Icons.expand_more,
-              onTap: _pickOtherType,
             ),
-          ],
-        ),
-      ),
-      const SizedBox(height: AppSpace.l),
-      map,
-      const SizedBox(height: AppSpace.l),
-      ShelterCard(
-        heading: '最寄りの避難所（${_type.shortLabel}）',
-        name:
-            m?.shelter.name ??
-            (_here == null ? '現在地を確認しています…' : '対応する避難所が見つかりません'),
-        distanceMeters: m?.distanceMeters,
-        actionLabel: m == null ? null : 'ここまで案内',
-        onAction: m == null ? null : () => _guideTo(m),
-        children: [
-          if (m != null && m.caution)
-            NoticeBox.caution(
-              m.shelter.note.isEmpty
-                  ? '${_type.shortLabel}のときは注意して利用してください'
-                  : m.shelter.note,
-            ),
-          if (typeNote != null) NoticeBox.info(typeNote),
+          ),
         ],
       ),
-      const SizedBox(height: AppSpace.xl),
-      BeaconButton(
-        label: '今すぐ避難する',
-        kind: BeaconButtonKind.danger,
-        large: true,
-        expand: true,
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const DisasterSelectScreen(practice: false),
-          ),
-        ),
-      ),
-    ];
+    );
   }
 }
 
-/// 「オフライン準備OK」と、データの地域・日付
-class _OfflineStatus extends StatelessWidget {
-  const _OfflineStatus();
+/// 避難所の1行（参考：都市と時刻のカード）。左に「徒歩◯分」と名前、右に大きく距離。
+class _ShelterRow extends StatelessWidget {
+  const _ShelterRow({
+    required this.match,
+    required this.dark,
+    required this.onTap,
+  });
+
+  final ShelterMatch match;
+  final bool dark;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final label = ShelterRepository.dataLabel;
-    final detail = ShelterRepository.usingSampleData
-        ? '神戸市 ・ 仮データ'
-        : '神戸市 ・ ${ShelterRepository.shelters.length}か所'
-              '${label == null ? '' : ' ・ $label'}';
-    return Wrap(
-      spacing: AppSpace.m,
-      runSpacing: AppSpace.s,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppColors.safeBackground,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
-          child: const Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpace.s,
-              AppSpace.xs,
-              AppSpace.m,
-              AppSpace.xs,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+    final fg = dark ? Mono.white : Mono.ink;
+    final sub = dark ? Mono.faint : Mono.sub;
+    final meters = match.distanceMeters;
+    final (number, unit) = meters < 1000
+        ? ('${meters.round()}', 'm')
+        : ((meters / 1000).toStringAsFixed(1), 'km');
+    return MonoCard(
+      dark: dark,
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(24, 18, 20, 18),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.check, size: 16, color: AppColors.safe),
-                SizedBox(width: AppSpace.xs),
                 Text(
-                  'オフライン準備OK',
-                  style: TextStyle(
-                    color: AppColors.safe,
-                    fontSize: AppFontSize.body,
-                    fontWeight: FontWeight.w700,
+                  dark
+                      ? 'いちばん近い ・ ${formatWalkTime(meters)}'
+                      : formatWalkTime(meters),
+                  style: Mono.text(13, color: sub),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  match.shelter.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Mono.text(17, weight: 500, color: fg),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          // 距離はカードの右端にそろえる（文字が大きいときは小さくなる）
+          Expanded(
+            flex: 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (match.caution)
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 18,
+                    color: Mono.red,
+                  )
+                else
+                  const SizedBox(height: 18),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: number,
+                          style: Mono.text(
+                            40,
+                            weight: 500,
+                            color: fg,
+                            height: 1,
+                          ),
+                        ),
+                        TextSpan(
+                          text: unit,
+                          style: Mono.text(18, weight: 500, color: fg),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        ),
-        Text(
-          detail,
-          style: const TextStyle(
-            color: AppColors.textSub,
-            fontSize: AppFontSize.caption,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// 災害の種類のチップ。選んでいるときは、その災害の色でぬり、チェックを付ける
-/// （色だけに頼らない）。高さは 48（押しやすさ）。
-class _TypeChip extends StatelessWidget {
-  const _TypeChip({
-    required this.label,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-    this.trailing,
-  });
+/// 「今すぐ避難する」：赤いピル（このアプリで赤い面はこれだけ）
+class _EvacuateButton extends StatelessWidget {
+  const _EvacuateButton({required this.onTap});
 
-  final String label;
-  final Color color;
-  final bool selected;
   final VoidCallback onTap;
-  final IconData? trailing;
 
   @override
   Widget build(BuildContext context) {
-    // 枠線は付けない。選んでいないときは、その災害の色をうすく敷く
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.pill),
-    );
-    final fg = selected ? Colors.white : color;
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: selected
-            ? color
-            : Color.alphaBlend(color.withValues(alpha: 0.06), Colors.white),
-        shape: shape,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: minTapSize),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.l),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (selected) ...[
-                    Icon(Icons.check, size: 18, color: fg),
-                    const SizedBox(width: AppSpace.xs),
-                  ],
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: AppFontSize.label,
-                      color: fg,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                    ),
-                  ),
-                  if (trailing != null) ...[
-                    const SizedBox(width: AppSpace.xs),
-                    Icon(trailing, size: 18, color: fg),
-                  ],
-                ],
+    return Material(
+      color: Mono.red,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.directions_run, color: Mono.white),
+              const SizedBox(width: 10),
+              Text(
+                '今すぐ避難する',
+                style: Mono.text(19, weight: 600, color: Mono.white),
               ),
-            ),
+            ],
           ),
         ),
       ),

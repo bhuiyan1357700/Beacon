@@ -1,4 +1,4 @@
-import 'package:beacon/theme/app_theme.dart';
+import 'package:beacon/mono/mono_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,8 +12,6 @@ Future<void> pumpScreen(WidgetTester tester, Widget screen) async {
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
-  await tester.pumpWidget(
-    MaterialApp(theme: AppTheme.normal, home: screen),
-  );
+  await tester.pumpWidget(MaterialApp(theme: Mono.theme, home: screen));
   await tester.pumpAndSettle();
 }

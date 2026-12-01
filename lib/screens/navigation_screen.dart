@@ -1,15 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/disaster_type.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
-import '../theme/app_theme.dart';
-import '../widgets/app_icon.dart';
-import '../widgets/beacon_button.dart';
+import '../mono/mono_theme.dart';
+import '../mono/mono_widgets.dart';
 import '../widgets/beacon_map.dart';
-import '../widgets/notice_box.dart';
 import 'arrival_screen.dart';
 
 /// 避難所までの道案内画面。Figma「ナビ v2」。
@@ -43,6 +42,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   bool _muted = false;
   bool _rerouting = false;
   bool _arrived = false;
+  bool _showMap = false;
 
   @override
   void initState() {
@@ -170,102 +170,200 @@ class _NavigationScreenState extends State<NavigationScreen> {
         update?.remainingDistanceMeters ??
         plan?.main.distanceMeters ??
         widget.match.distanceMeters;
+    final step = update?.nextStep ?? _firstTurn(plan);
+    final toStep = update?.distanceToNextStepMeters ?? _firstTurnDistance(plan);
+    final message =
+        _error ??
+        (plan == null
+            ? 'ルートを計算しています…'
+            : (update?.hasArrived ?? false)
+            ? '到着しました'
+            : null);
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: Column(
-        children: [
-          _TurnPanel(
-            color: widget.disasterType.color,
-            shelterName: widget.match.shelter.name,
-            step: update?.nextStep ?? _firstTurn(plan),
-            distanceToStep:
-                update?.distanceToNextStepMeters ?? _firstTurnDistance(plan),
-            message:
-                _error ??
-                (plan == null
-                    ? 'ルートを計算しています…'
-                    : (update?.hasArrived ?? false)
-                    ? '到着しました'
-                    : null),
-          ),
-          Expanded(
-            child: Stack(
+    // 次の次の案内（うすく出す）
+    RouteStep? after;
+    if (plan != null && step != null) {
+      final i = plan.main.steps.indexOf(step);
+      if (i >= 0 && i + 1 < plan.main.steps.length) {
+        after = plan.main.steps[i + 1];
+      }
+    }
+
+    // 道案内はいつも緊急モード（暗いテーマ）
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Theme(
+        data: Mono.emergencyTheme,
+        child: Scaffold(
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Positioned.fill(
-                  child: BeaconMap(
-                    position: update?.position,
-                    pins: [widget.match.shelter.location],
-                    route: plan?.main.points ?? const [],
-                    alternativeRoutes: [
-                      for (final r
-                          in plan?.alternatives ?? const <EvacuationRoute>[])
-                        r.points,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Mono.side,
+                    12,
+                    Mono.side,
+                    0,
+                  ),
+                  child: Row(
+                    children: [
+                      MonoRoundButton(
+                        icon: step == null
+                            ? Icons.navigation
+                            : _icon(step.maneuver),
+                        label: step?.maneuver.label ?? '案内',
+                        dark: true,
+                      ),
+                      const Spacer(),
+                      MonoToggle(
+                        labels: const ['案内', '地図'],
+                        selected: _showMap ? 1 : 0,
+                        onChanged: (i) => setState(() => _showMap = i == 1),
+                      ),
                     ],
-                    routeColor: widget.disasterType.color,
                   ),
                 ),
-                if (update?.isOffRoute ?? false)
-                  const Positioned(
-                    left: AppSpace.screen,
-                    right: AppSpace.screen,
-                    top: AppSpace.m,
-                    child: NoticeBox.caution('ルートから外れています。ルートを作り直しています'),
-                  ),
-                // 地図の左下の「出典：国土地理院」を隠さない高さに置く
-                Positioned(
-                  left: AppSpace.screen,
-                  right: AppSpace.screen,
-                  bottom: AppSpace.xxl,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_shelterCaution != null)
-                        NoticeBox.caution(_shelterCaution!),
-                      if (plan != null && plan.main.warnings.isNotEmpty) ...[
-                        const SizedBox(height: AppSpace.s),
-                        NoticeBox.info(plan.main.warnings.join('\n')),
+                Expanded(
+                  child: _showMap
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            Mono.side,
+                            16,
+                            Mono.side,
+                            0,
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(Mono.radius),
+                            child: BeaconMap(
+                              position: update?.position,
+                              pins: [widget.match.shelter.location],
+                              route: plan?.main.points ?? const [],
+                              alternativeRoutes: [
+                                for (final r
+                                    in plan?.alternatives ??
+                                        const <EvacuationRoute>[])
+                                  r.points,
+                              ],
+                              routeColor: Mono.red,
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.fromLTRB(
+                            Mono.side,
+                            8,
+                            Mono.side,
+                            16,
+                          ),
+                          children: [
+                            if (message != null)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 24,
+                                ),
+                                child: Text(
+                                  message,
+                                  style: Mono.text(
+                                    44,
+                                    weight: 500,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              )
+                            else if (step != null && toStep != null)
+                              _TurnBlock(
+                                meters: toStep,
+                                step: step,
+                                after: after,
+                              ),
+                            const SizedBox(height: 8),
+                            _RemainingBlock(remainingMeters: remaining),
+                            const SizedBox(height: 20),
+                            Text(
+                              widget.match.shelter.name,
+                              style: Mono.text(46, weight: 500, height: 1.08),
+                            ),
+                            const SizedBox(height: 16),
+                            if (_lastAnnouncement case final a?)
+                              MonoNote(a, icon: Icons.volume_up_outlined),
+                            if (update?.isOffRoute ?? false) ...[
+                              const SizedBox(height: 8),
+                              const MonoNote(
+                                'ルートから外れています。ルートを作り直しています',
+                                icon: Icons.warning_amber_rounded,
+                              ),
+                            ],
+                            if (_shelterCaution case final c?) ...[
+                              const SizedBox(height: 8),
+                              MonoNote(c, icon: Icons.warning_amber_rounded),
+                            ],
+                            if (plan != null &&
+                                plan.main.warnings.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              MonoNote(plan.main.warnings.join('\n')),
+                            ],
+                            // 小さな地図（押すと大きな地図に切り替え）
+                            const SizedBox(height: 20),
+                            GestureDetector(
+                              onTap: () => setState(() => _showMap = true),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  Mono.radius,
+                                ),
+                                child: SizedBox(
+                                  height: 260,
+                                  child: IgnorePointer(
+                                    child: BeaconMap(
+                                      position: update?.position,
+                                      pins: [widget.match.shelter.location],
+                                      route: plan?.main.points ?? const [],
+                                      routeColor: Mono.red,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        MonoRoundButton(
+                          icon: _muted ? Icons.volume_off : Icons.volume_up,
+                          label: _muted ? '音を出す' : '消音',
+                          onTap: _toggleMute,
+                        ),
+                        const SizedBox(width: 8),
+                        MonoRoundButton(
+                          icon: Icons.close,
+                          label: '案内を終了',
+                          dark: true,
+                          size: 64,
+                          onTap: () => Navigator.of(context).pop(),
+                        ),
+                        const SizedBox(width: 8),
+                        MonoRoundButton(
+                          icon: _showMap ? Icons.notes : Icons.public,
+                          label: _showMap ? '案内' : '地図',
+                          onTap: () => setState(() => _showMap = !_showMap),
+                        ),
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          _BottomSheet(
-            remainingMeters: remaining,
-            muted: _muted,
-            lastAnnouncement: _lastAnnouncement,
-            onToggleMute: _toggleMute,
-            onEnd: () => Navigator.of(context).pop(),
-          ),
-        ],
+        ),
       ),
     );
   }
-
-  /// 歩き出す前に見せる、最初の曲がり角（無ければ到着）
-  static RouteStep? _firstTurn(RoutePlan? plan) => plan?.main.steps[1];
-
-  static double? _firstTurnDistance(RoutePlan? plan) =>
-      plan?.main.steps.first.distanceMeters;
-}
-
-//// 上の帯：次の曲がり角を大きく（例：50m先 左折）と、行き先。色はその災害の色。
-class _TurnPanel extends StatelessWidget {
-  const _TurnPanel({
-    required this.color,
-    required this.shelterName,
-    required this.step,
-    required this.distanceToStep,
-    this.message,
-  });
-
-  final Color color;
-  final String shelterName;
-  final RouteStep? step;
-  final double? distanceToStep;
-  final String? message;
 
   static IconData _icon(Maneuver m) => switch (m) {
     Maneuver.depart => Icons.straight,
@@ -277,255 +375,110 @@ class _TurnPanel extends StatelessWidget {
     Maneuver.arrive => Icons.flag,
   };
 
-  /// 「50m先」：10m単位に丸める
-  static String _ahead(double meters) {
-    if (meters >= 1000) return '${formatDistance(meters)}先';
-    final rounded = ((meters / 10).round() * 10).clamp(10, 990);
-    return '${rounded}m先';
-  }
+  /// 歩き出す前に見せる、最初の曲がり角（無ければ到着）
+  static RouteStep? _firstTurn(RoutePlan? plan) => plan?.main.steps[1];
 
-  @override
-  Widget build(BuildContext context) {
-    const white = TextStyle(color: Colors.white, fontWeight: FontWeight.w700);
-    final s = step;
-    final d = distanceToStep;
-    return Container(
-      width: double.infinity,
-      color: color,
-      padding: EdgeInsets.fromLTRB(
-        AppSpace.screen,
-        MediaQuery.paddingOf(context).top + AppSpace.l,
-        AppSpace.screen,
-        AppSpace.xl,
-      ),
-      child: Row(
-        children: [
-          // 曲がる向きの矢印（文字でも「左折」などと出す）
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(AppRadius.card),
-            ),
-            child: s == null
-                ? null
-                : Icon(_icon(s.maneuver), color: Colors.white, size: 56),
-          ),
-          const SizedBox(width: AppSpace.l),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (message != null)
-                  Text(
-                    message!,
-                    style: white.copyWith(fontSize: AppFontSize.title),
-                  )
-                else if (s != null && d != null)
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          _ahead(d),
-                          style: white.copyWith(fontSize: AppFontSize.display),
-                        ),
-                        const SizedBox(width: AppSpace.m),
-                        Text(
-                          s.maneuver.label,
-                          style: white.copyWith(
-                            fontSize: AppFontSize.emergency,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: AppSpace.s),
-                Row(
-                  children: [
-                    AppIcon.direction.build(width: 16, height: 20),
-                    const SizedBox(width: AppSpace.s),
-                    Flexible(
-                      child: Text(
-                        shelterName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: AppFontSize.label,
-                        ),
-                      ),
-                    ),
-                    const Text(
-                      'へ',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: AppFontSize.label,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  static double? _firstTurnDistance(RoutePlan? plan) =>
+      plan?.main.steps.first.distanceMeters;
 }
 
-/// 下のパネル：残り時間（徒歩）・残りの距離・到着予定、音声案内、案内を終了
-class _BottomSheet extends StatelessWidget {
-  const _BottomSheet({
-    required this.remainingMeters,
-    required this.muted,
-    required this.lastAnnouncement,
-    required this.onToggleMute,
-    required this.onEnd,
+/// 次の曲がり角：とても大きな距離と、曲がり方（参考：大きな時刻と、回る秒の数字）。
+/// 曲がり方は、上下に前後の案内をうすく並べる。
+class _TurnBlock extends StatelessWidget {
+  const _TurnBlock({
+    required this.meters,
+    required this.step,
+    required this.after,
   });
 
-  final double remainingMeters;
-  final bool muted;
-  final String? lastAnnouncement;
-  final VoidCallback onToggleMute;
-  final VoidCallback onEnd;
+  final double meters;
+  final RouteStep step;
+  final RouteStep? after;
 
   @override
   Widget build(BuildContext context) {
-    const sub = TextStyle(color: AppColors.textSub, fontSize: AppFontSize.body);
-    final remainingTime = Duration(
-      seconds: (remainingMeters / evacuationWalkingSpeed).round(),
-    );
-    final eta = DateTime.now().add(remainingTime);
-    final etaText = '${eta.hour}:${eta.minute.toString().padLeft(2, '0')}';
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        AppSpace.screen,
-        AppSpace.l,
-        AppSpace.screen,
-        MediaQuery.paddingOf(context).bottom + AppSpace.l,
-      ),
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 残り時間（大きく）と、残りの距離・到着予定
-          Wrap(
-            spacing: AppSpace.l,
-            runSpacing: AppSpace.xs,
-            crossAxisAlignment: WrapCrossAlignment.end,
+    final String number;
+    final String unit;
+    if (meters >= 1000) {
+      number = (meters / 1000).toStringAsFixed(1);
+      unit = 'km先';
+    } else {
+      number = '${((meters / 10).round() * 10).clamp(10, 990)}';
+      unit = 'm先';
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              number,
+              style: Mono.text(150, weight: 600, height: 0.95),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '徒歩${formatDuration(remainingTime)}',
-                style: const TextStyle(
-                  fontSize: AppFontSize.display,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text,
+              Text(unit, style: Mono.text(24, weight: 500)),
+              const SizedBox(height: 6),
+              Text(step.maneuver.label, style: Mono.text(34, weight: 600)),
+              if (after != null)
+                Text(
+                  'その後 ${after!.maneuver.label}',
+                  style: Mono.text(20, weight: 600, color: _c.faint),
                 ),
-              ),
-              Text('残り ${formatDistance(remainingMeters)}', style: sub),
-              Text('到着予定 $etaText', style: sub),
             ],
           ),
-          const SizedBox(height: AppSpace.l),
-          Container(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.l,
-              AppSpace.m,
-              AppSpace.m,
-              AppSpace.m,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        muted ? '音声案内 OFF' : '音声案内 ON',
-                        style: const TextStyle(
-                          fontSize: AppFontSize.label,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.text,
-                        ),
-                      ),
-                      if (lastAnnouncement case final a?) ...[
-                        const SizedBox(height: AppSpace.xs),
-                        Text(
-                          a,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: sub,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpace.m),
-                // 音を消す／出す（紺。赤は「危険」だけに使う）
-                Material(
-                  color: AppColors.navyTint,
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    onTap: onToggleMute,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minWidth: 80,
-                        minHeight: 64,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpace.s),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              muted ? Icons.volume_up : Icons.volume_off,
-                              color: AppColors.navy,
-                            ),
-                            const SizedBox(height: AppSpace.xs),
-                            Text(
-                              muted ? '音を出す' : '消音',
-                              style: const TextStyle(
-                                color: AppColors.navy,
-                                fontSize: AppFontSize.body,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpace.l),
-          Center(
-            child: BeaconButton(
-              label: '案内を終了',
-              icon: Icons.close,
-              kind: BeaconButtonKind.sub,
-              onPressed: onEnd,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
+
+/// 残りの距離・時間・到着予定（参考：日の出・日の入りの小さな2行）
+class _RemainingBlock extends StatelessWidget {
+  const _RemainingBlock({required this.remainingMeters});
+
+  final double remainingMeters;
+
+  @override
+  Widget build(BuildContext context) {
+    final time = Duration(
+      seconds: (remainingMeters / evacuationWalkingSpeed).round(),
+    );
+    final eta = DateTime.now().add(time);
+    final etaText = '${eta.hour}:${eta.minute.toString().padLeft(2, '0')}';
+    // 文字を大きくしても はみ出さないよう、入りきらなければ次の行へ
+    return Wrap(
+      spacing: 16,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.directions_walk, size: 18, color: _c.ink),
+            const SizedBox(width: 6),
+            Text(
+              '残り ${formatDistance(remainingMeters)}',
+              style: Mono.text(16, weight: 500),
+            ),
+          ],
+        ),
+        Text(
+          '徒歩${formatDuration(time)} ・ 到着予定 $etaText',
+          style: Mono.text(16, color: _c.sub),
+        ),
+      ],
+    );
+  }
+}
+
+/// 緊急モードの色（この画面はいつも緊急モードの暗いテーマ）
+const _c = MonoColors.dark;

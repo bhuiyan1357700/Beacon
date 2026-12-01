@@ -72,6 +72,10 @@ flutter:
   # 電波が無くても使えるように、アプリの中に入れている（ネットから読まない）。
   # ライセンス：SIL Open Font License 1.1（assets/fonts/OFL.txt）
   fonts:
+    # 数字・英字：Space Grotesk（太さを変えられるフォント。SIL OFL 1.1、assets/fonts/OFL_SpaceGrotesk.txt）
+    - family: SpaceGrotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk.ttf
     - family: BIZUDPGothic
       fonts:
         - asset: assets/fonts/BIZUDPGothic-Regular.ttf

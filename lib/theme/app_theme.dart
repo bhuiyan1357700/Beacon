@@ -51,7 +51,7 @@ class AppColors {
   static const infoBackground = Color(0xFFE9EDF3);
 
   /// 地図の背景（地図の絵が読めないとき）
-  static const mapBackground = Color(0xFFDCE3EC);
+  static const mapBackground = Color(0xFFD9D9D9); // Beacon Mono：グレー
 }
 
 /// 文字の大きさ。この6つだけを使う。

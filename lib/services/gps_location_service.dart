@@ -59,6 +59,15 @@ class GpsLocationService implements LocationService {
     if (status != LocationPermissionStatus.granted) {
       throw LocationUnavailableException(status);
     }
+    // 1分以内に分かった位置があれば、すぐそれを使う（画面を開くたびに待たせない）
+    final recent = await Geolocator.getLastKnownPosition(
+      forceAndroidLocationManager: true,
+    );
+    if (recent != null &&
+        DateTime.now().difference(recent.timestamp) <
+            const Duration(minutes: 1)) {
+      return GeoPoint(recent.latitude, recent.longitude);
+    }
     try {
       final p = await Geolocator.getCurrentPosition(
         locationSettings: _settings(timeLimit: const Duration(seconds: 15)),

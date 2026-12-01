@@ -56,6 +56,23 @@ class BeaconMap extends StatefulWidget {
   static const tileUrl =
       'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png';
 
+  /// 白黒にする色の行列（明るさはそのまま、少しだけ明るく）
+  /// 緊急モード（暗いテーマ）の地図：白黒を反転して、少し暗くする。
+  /// 白い道は暗いグレー、黒い文字は明るいグレーになる。
+  static const _grayscaleDark = <double>[
+    -0.1595, -0.5364, -0.0541, 0, 214, //
+    -0.1595, -0.5364, -0.0541, 0, 218, //
+    -0.1595, -0.5364, -0.0541, 0, 224, //
+    0, 0, 0, 1, 0,
+  ];
+
+  static const _grayscale = <double>[
+    0.2126, 0.7152, 0.0722, 0, 12, //
+    0.2126, 0.7152, 0.0722, 0, 12, //
+    0.2126, 0.7152, 0.0722, 0, 12, //
+    0, 0, 0, 1, 0,
+  ];
+
   /// 何も無いときに映す場所（三宮駅付近）
   static const _kobe = LatLng(34.6946, 135.1955);
 
@@ -131,6 +148,7 @@ class _BeaconMapState extends State<BeaconMap> {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final position = widget.position;
     return Stack(
       children: [
@@ -142,7 +160,9 @@ class _BeaconMapState extends State<BeaconMap> {
             initialCameraFit: _fit,
             minZoom: 5,
             maxZoom: 18,
-            backgroundColor: AppColors.mapBackground,
+            backgroundColor: dark
+                ? const Color(0xFF1C2129)
+                : AppColors.mapBackground,
             // 回転はしない（北が上のまま。迷わないように）
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
@@ -159,6 +179,13 @@ class _BeaconMapState extends State<BeaconMap> {
                 // 国土地理院タイルは高解像度版が無いので、高精細な画面では
                 // 1段細かいタイルを半分の大きさで並べる（文字がぼやけず、大きすぎない）
                 retinaMode: RetinaMode.isHighDensity(context),
+                // Beacon Mono：地図は白黒にする（ルートの赤だけが目立つように）
+                tileBuilder: (context, tile, _) => ColorFiltered(
+                  colorFilter: ColorFilter.matrix(
+                    dark ? BeaconMap._grayscaleDark : BeaconMap._grayscale,
+                  ),
+                  child: tile,
+                ),
               ),
             PolylineLayer(
               polylines: [
@@ -221,12 +248,14 @@ class _BeaconMapState extends State<BeaconMap> {
               horizontal: AppSpace.s,
               vertical: AppSpace.xs,
             ),
-            color: Colors.white.withValues(alpha: 0.85),
-            child: const Text(
+            color: dark
+                ? const Color(0xFF0E1218).withValues(alpha: 0.8)
+                : Colors.white.withValues(alpha: 0.85),
+            child: Text(
               '出典：国土地理院・道 © OpenStreetMap',
               style: TextStyle(
                 fontSize: AppFontSize.caption,
-                color: AppColors.textSub,
+                color: dark ? const Color(0xFFA6ADB7) : AppColors.textSub,
               ),
             ),
           ),

@@ -6,6 +6,7 @@ import 'data/shelter_repository.dart';
 import 'screens/home_screen.dart';
 import 'screens/startup_screen.dart';
 import 'services/services.dart';
+import 'mono/mono_theme.dart';
 import 'theme/app_theme.dart';
 import 'widgets/beacon_map.dart';
 
@@ -49,7 +50,7 @@ class BeaconApp extends StatelessWidget {
       builder: (context, _) => MaterialApp(
         title: 'Beacon',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.normal,
+        theme: Mono.theme,
         // 文字の大きさ＝端末の設定 × アプリの設定画面の「文字の大きさ」。
         // 大きくなりすぎて画面が崩れないよう、最大で2倍にする。
         builder: (context, child) {
