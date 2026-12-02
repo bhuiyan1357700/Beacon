@@ -29,7 +29,7 @@ enum AppLanguage {
 
 /// アプリの設定。変わると、聞いている画面が作り直される。
 ///
-/// ※ 今はアプリを閉じると元に戻る（保存はまだ）。
+/// 端末への保存は SettingsStore（アプリを閉じても戻る）。
 /// ※ 言語・フリガナは選べるだけで、表示はまだ日本語のみ。
 class AppSettings extends ChangeNotifier {
   AppSettings._();
@@ -53,10 +53,21 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 覚えていた設定を戻す（null のものは、そのまま）
+  void restore({
+    FontSizeLevel? fontSize,
+    bool? furigana,
+    AppLanguage? language,
+  }) => _set(() {
+    _fontSize = fontSize ?? _fontSize;
+    _furigana = furigana ?? _furigana;
+    _language = language ?? _language;
+  });
+
   /// 最初の状態に戻す（テスト用）
   void reset() => _set(() {
-        _fontSize = FontSizeLevel.normal;
-        _furigana = true;
-        _language = AppLanguage.japanese;
-      });
+    _fontSize = FontSizeLevel.normal;
+    _furigana = true;
+    _language = AppLanguage.japanese;
+  });
 }

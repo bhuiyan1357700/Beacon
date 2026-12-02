@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'data/app_settings.dart';
 import 'data/first_launch.dart';
+import 'data/settings_store.dart';
 import 'data/shelter_repository.dart';
 import 'screens/home_screen.dart';
 import 'screens/startup_screen.dart';
@@ -21,7 +22,11 @@ Future<void> main() async {
   Services.speech = TtsSpeechService();
   Services.alarm = DeviceAlarmService();
   // 現在地：本物の GPS。使えない・神戸市の外ならデモ（三宮駅付近）
-  Services.location = AppLocationService(gps: const GpsLocationService());
+  final location = AppLocationService(gps: const GpsLocationService());
+  Services.location = location;
+  // 文字の大きさ・デモモードなど、前に選んだ設定に戻す（変えたら、そのたびに覚える）
+  await SettingsStore(FileSettingsStorage())
+      .attach(settings: AppSettings.instance, location: location);
   // デモのときだけ、ナビを始めたら 8倍速でルートを歩く（本物の GPS のときは歩かない）
   Services.simulatedWalkSpeedup = 8;
   // ルート：アプリに入っている神戸市の道で計算する（電波が無くても動く）。
