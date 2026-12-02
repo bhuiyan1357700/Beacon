@@ -10,6 +10,7 @@ import '../services/shelter_finder.dart';
 import '../widgets/beacon_map.dart';
 import 'alarm_screen.dart';
 import 'navigation_screen.dart';
+import 'send_safe_screen.dart';
 
 /// 緊急モード（Beacon Mono）。
 ///
@@ -315,11 +316,17 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      const Expanded(
+                      Expanded(
                         child: _ToolCard(
                           icon: Icons.favorite_rounded,
                           title: '無事ですを送る',
-                          note: '準備中',
+                          note: 'SMS・LINE・171',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  SendSafeScreen(practice: widget.practice),
+                            ),
+                          ),
                         ),
                       ),
                     ],

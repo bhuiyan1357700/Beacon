@@ -7,6 +7,7 @@ import '../models/shelter.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
 import 'home_screen.dart';
+import 'send_safe_screen.dart';
 
 /// 到着（Beacon Mono）：大きな「着きました」と避難所の名前。
 class ArrivalScreen extends StatelessWidget {
@@ -86,17 +87,22 @@ class ArrivalScreen extends StatelessWidget {
                 ],
                 const SizedBox(height: 12),
                 MonoCard(
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SendSafeScreen(shelter: shelter),
+                    ),
+                  ),
                   child: Row(
                     children: [
-                      Icon(Icons.favorite_border, color: _c.sub),
+                      Icon(Icons.favorite_rounded, color: _c.ink),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           '家族に「無事です」を送る',
-                          style: Mono.text(16, color: _c.sub),
+                          style: Mono.text(16, weight: 600, color: _c.ink),
                         ),
                       ),
-                      Text('準備中', style: Mono.text(12, color: _c.sub)),
+                      Icon(Icons.chevron_right_rounded, color: _c.ink),
                     ],
                   ),
                 ),

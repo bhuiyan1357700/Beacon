@@ -3,6 +3,7 @@ import 'app_location_service.dart';
 import 'fakes/fake_location_service.dart';
 import 'fakes/fake_route_service.dart';
 import 'location_service.dart';
+import 'message_service.dart';
 import 'route_service.dart';
 import 'speech_service.dart';
 
@@ -15,6 +16,7 @@ export 'fakes/fake_route_service.dart';
 export 'guidance.dart';
 export 'gps_location_service.dart';
 export 'location_service.dart';
+export 'message_service.dart';
 export 'offline_route_service.dart';
 export 'route_service.dart';
 export 'speech_service.dart';
@@ -43,6 +45,9 @@ class Services {
   /// 埋もれた時のアラーム（音・振動）。テストでは鳴らさない。アプリでは main.dart で本物に替える。
   static AlarmService alarm = SilentAlarmService();
 
+  /// 「無事です」を送る（SMS・共有・171）。テストでは何も開かない。
+  static MessageService messages = RecordingMessageService();
+
   /// デモ用：ナビを始めたら、仮の位置情報でルートを自動で歩く（何倍速か）。
   /// null なら歩かない。本物の GPS のときは使われない。
   static double? simulatedWalkSpeedup;
@@ -60,6 +65,7 @@ class Services {
     routes = const FakeRouteService();
     speech = SilentSpeechService();
     alarm = SilentAlarmService();
+    messages = RecordingMessageService();
     simulatedWalkSpeedup = null;
   }
 }

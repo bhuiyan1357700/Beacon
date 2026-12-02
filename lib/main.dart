@@ -21,6 +21,7 @@ Future<void> main() async {
   // 音声案内は端末の読み上げエンジンを使う
   Services.speech = TtsSpeechService();
   Services.alarm = DeviceAlarmService();
+  Services.messages = const DeviceMessageService();
   // 現在地：本物の GPS。使えない・神戸市の外ならデモ（三宮駅付近）
   final location = AppLocationService(gps: const GpsLocationService());
   Services.location = location;
