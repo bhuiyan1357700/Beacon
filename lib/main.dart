@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'data/app_settings.dart';
 import 'data/first_launch.dart';
@@ -13,6 +15,8 @@ import 'widgets/beacon_map.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // アプリに入れているフォントのライセンスを「使っているソフトのライセンス」に出す
+  LicenseRegistry.addLicense(_fontLicenses);
   // 避難所データ（オフラインでも使えるよう、アプリの中に入っている）を読み込む
   await ShelterRepository.load();
   // 地図の絵を端末に保存して、一度見た場所は電波が無くても出せるようにする
@@ -42,6 +46,15 @@ Future<void> main() async {
   final firstLaunch = await FirstLaunch.isFirstLaunch();
 
   runApp(BeaconApp(showStartup: firstLaunch));
+}
+
+Stream<LicenseEntry> _fontLicenses() async* {
+  for (final (font, file) in const [
+    ('BIZ UDPGothic', 'assets/fonts/OFL.txt'),
+    ('Space Grotesk', 'assets/fonts/OFL_SpaceGrotesk.txt'),
+  ]) {
+    yield LicenseEntryWithLineBreaks([font], await rootBundle.loadString(file));
+  }
 }
 
 class BeaconApp extends StatelessWidget {

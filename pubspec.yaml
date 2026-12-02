@@ -57,6 +57,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -72,6 +73,9 @@ flutter:
   assets:
     - assets/data/      # 避難所データ（tools/convert_shelters.py で作る）
     - assets/images/    # Figma から書き出したアイコン
+    # フォントのライセンス（設定 → 出典・ライセンス → 使っているソフトのライセンス に出す）
+    - assets/fonts/OFL.txt
+    - assets/fonts/OFL_SpaceGrotesk.txt
 
   # 文字：BIZ UDPゴシック（モリサワのユニバーサルデザインフォント）。
   # 電波が無くても使えるように、アプリの中に入れている（ネットから読まない）。
@@ -117,3 +121,13 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# アプリのアイコン（tools/make_app_icon.py で絵を作り、dart run flutter_launcher_icons で各サイズを作る）
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon/icon.png
+  remove_alpha_ios: true
+  adaptive_icon_background: "#111111"
+  adaptive_icon_foreground: assets/icon/icon_foreground.png
+  min_sdk_android: 21

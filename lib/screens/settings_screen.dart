@@ -6,6 +6,7 @@ import '../mono/mono_nav.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
 import '../services/services.dart';
+import 'credits_screen.dart';
 
 /// 設定（Beacon Mono）
 ///
@@ -239,6 +240,22 @@ class SettingsScreen extends StatelessWidget {
                 '「体験」は防災訓練や防災学習のための機能です。実際の緊急速報や警報とは連携していません。'
                 '本当の災害のときは、テレビ・ラジオ・自治体からの情報も確認してください。',
                 style: Mono.text(15, height: 1.6),
+              ),
+            ),
+            const SizedBox(height: 10),
+            MonoCard(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const CreditsScreen()),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline_rounded, color: Mono.ink),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text('出典・ライセンス', style: Mono.text(18, weight: 500)),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: Mono.ink),
+                ],
               ),
             ),
           ],

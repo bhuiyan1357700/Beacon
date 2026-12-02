@@ -10,6 +10,7 @@ import 'package:beacon/data/sample_shelters.dart';
 import 'package:beacon/models/disaster_type.dart';
 import 'package:beacon/screens/alarm_screen.dart';
 import 'package:beacon/screens/arrival_screen.dart';
+import 'package:beacon/screens/credits_screen.dart';
 import 'package:beacon/screens/disaster_select_screen.dart';
 import 'package:beacon/screens/emergency_screen.dart';
 import 'package:beacon/screens/home_screen.dart';
@@ -38,6 +39,7 @@ final _screens = <String, Widget Function()>{
   '到着': () => ArrivalScreen(shelter: sampleShelters.first),
   '設定': () => const SettingsScreen(),
   'アラーム': () => const AlarmScreen(practice: true),
+  '出典・ライセンス': () => const CreditsScreen(),
   '無事ですを送る': () => SendSafeScreen(shelter: sampleShelters.first),
 };
 
