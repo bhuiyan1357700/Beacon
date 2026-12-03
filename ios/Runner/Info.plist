@@ -16,6 +16,8 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>beacon</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>近くの避難所を探して、そこまでの道を案内するために使います。現在地はスマートフォンの中だけで使い、外に送りません。</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
