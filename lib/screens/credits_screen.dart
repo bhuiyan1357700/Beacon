@@ -38,7 +38,8 @@ class CreditsScreen extends StatelessWidget {
               label: '避難所',
               title: shelterSource,
               body:
-                  '神戸市のオープンデータを、アプリで使える形に変えて入れています。\n'
+                  '神戸市のオープンデータを、アプリで使える形に変えて入れています'
+                  '（神戸市：「このデータは著作物ではありません。2次利用が可能です。」）。\n'
                   'city.kobe.lg.jp',
             ),
             const SizedBox(height: 10),
