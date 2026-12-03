@@ -1,0 +1,47 @@
+# iPhone・iPad 用のアプリ（署名なしの .ipa）を、GitHub の Mac で作る。
+# できた物は、この実行の「Artifacts」から Beacon-unsigned-ipa をダウンロードする。
+# 入れ方：docs/ios_sideload.md
+name: iOS build (unsigned)
+
+on:
+  workflow_dispatch: # Actions の画面の「Run workflow」で、いつでも作れる
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.7' # 手元と同じ版
+          cache: true
+
+      - run: flutter pub get
+
+      # 署名しないで作る（署名は入れるときに Sideloadly がする）
+      - run: flutter build ios --release --no-codesign
+
+      # Runner.app を Payload/ に入れて zip にすると .ipa になる
+      - name: Make the .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry Beacon-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beacon-unsigned-ipa
+          path: Beacon-unsigned.ipa
+          retention-days: 14

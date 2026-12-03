@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 
 import '../models/disaster_type.dart';
@@ -39,7 +40,7 @@ class OfflineRouteService implements RouteService {
       data.offsetInBytes,
       data.lengthInBytes,
     );
-    final graph = await Isolate.run(() => RoadGraph.fromGzip(bytes));
+    final graph = await _background(() => RoadGraph.fromGzip(bytes));
     return OfflineRouteService(graph);
   }
 
@@ -75,7 +76,7 @@ class OfflineRouteService implements RouteService {
 
     // 探すのは別の処理で（画面が止まらないように）。道の数字の並びだけを渡す
     final arrays = _Arrays.of(graph);
-    final (main, alternative) = await Isolate.run(
+    final (main, alternative) = await _background(
       () => _search(arrays, start, goal),
     );
     if (main == null) {
@@ -168,6 +169,10 @@ List<GeoPoint> dropShortSegments(List<GeoPoint> points, double minMeters) {
   }
   return list;
 }
+
+/// 別の処理（Isolate）で動かす。ブラウザ（Web 版）では Isolate が使えないので、そのまま動かす。
+Future<T> _background<T>(T Function() work) =>
+    kIsWeb ? Future(work) : Isolate.run(work);
 
 /// 別の処理へ渡す、道の数字の並び（マス目の索引は渡さない）
 class _Arrays {

@@ -2,6 +2,9 @@ import 'dart:io' show gzip;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' show GZipDecoder;
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import '../models/geo_point.dart';
 
 /// 歩ける道のつながり（OpenStreetMap の神戸市の道から作ったもの）。
@@ -29,7 +32,12 @@ class RoadGraph {
   /// gzip で圧縮されたファイルの中身から作る
   factory RoadGraph.fromGzip(List<int> compressed) {
     // 位置をそろえるため、新しいバッファにコピーしてから読む
-    final raw = Uint8List.fromList(gzip.decode(compressed));
+    // ブラウザ（Web 版）には dart:io の gzip が無いので、Dart だけで書かれた方を使う
+    final raw = Uint8List.fromList(
+      kIsWeb
+          ? GZipDecoder().decodeBytes(compressed)
+          : gzip.decode(compressed),
+    );
     final bytes = ByteData.sublistView(raw);
     if (String.fromCharCodes(raw.sublist(0, 4)) != 'BRG1') {
       throw const FormatException('道のデータの形がちがいます（BRG1 ではない）');

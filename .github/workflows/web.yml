@@ -1,0 +1,49 @@
+# Web 版を GitHub Pages に出す（https://bhuiyan1357700.github.io/Beacon/）。
+# 誰でも見られるページになるので、自動では動かさない。Actions の画面で「Run workflow」を押したときだけ。
+# はじめに：GitHub のリポジトリの Settings → Pages → Source を「GitHub Actions」にする。
+name: Web (GitHub Pages)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.7'
+          cache: true
+
+      - run: flutter pub get
+
+      # Pages では /Beacon/ の下に置かれるので、base-href を合わせる。
+      # --no-web-resources-cdn：描画のエンジン（canvaskit）を Google の CDN からではなく
+      # 同じサイトから読む（電波が無くても開けるようにするため。無いと CDN が要る）
+      - run: flutter build web --release --no-web-resources-cdn --base-href /Beacon/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

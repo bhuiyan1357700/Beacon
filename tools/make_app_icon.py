@@ -48,4 +48,17 @@ if __name__ == '__main__':
     render(0.82, background=True).save('assets/icon/icon.png')
     # Android の前の絵：丸や角丸に切られても欠けないよう、見える範囲（真ん中の約61%）に収める
     render(0.70, background=False).save('assets/icon/icon_foreground.png')
+
+    # Web 版（ホーム画面に追加したとき・ブラウザのタブ）
+    os.makedirs('web/icons', exist_ok=True)
+    full = render(0.82, background=True).convert('RGB')
+    # maskable：丸などに切られても欠けないよう、小さめに描く
+    maskable = render(0.66, background=True).convert('RGB')
+    for size in (192, 512):
+        full.resize((size, size), Image.LANCZOS).save(f'web/icons/Icon-{size}.png')
+        maskable.resize((size, size), Image.LANCZOS).save(
+            f'web/icons/Icon-maskable-{size}.png'
+        )
+    full.resize((180, 180), Image.LANCZOS).save('web/icons/apple-touch-icon.png')
+    full.resize((32, 32), Image.LANCZOS).save('web/favicon.png')
     print('ok')

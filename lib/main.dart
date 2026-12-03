@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'data/app_settings.dart';
+import 'data/browser_settings_storage.dart';
 import 'data/first_launch.dart';
 import 'data/settings_store.dart';
 import 'data/shelter_repository.dart';
@@ -30,7 +31,7 @@ Future<void> main() async {
   final location = AppLocationService(gps: const GpsLocationService());
   Services.location = location;
   // 文字の大きさ・デモモードなど、前に選んだ設定に戻す（変えたら、そのたびに覚える）
-  await SettingsStore(FileSettingsStorage())
+  await SettingsStore(platformSettingsStorage())
       .attach(settings: AppSettings.instance, location: location);
   // デモのときだけ、ナビを始めたら 8倍速でルートを歩く（本物の GPS のときは歩かない）
   Services.simulatedWalkSpeedup = 8;
