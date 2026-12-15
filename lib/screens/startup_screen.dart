@@ -6,8 +6,12 @@ import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
 import '../services/services.dart';
 import 'home_screen.dart';
+import 'trial.dart';
 
 /// スタート（Beacon Mono）：はじめての起動で、位置情報の許可をお願いする。
+///
+/// 許可する前に「まず体験してみる」で、ガイドつきの体験（デモの場所）ができる。
+/// 体験を終えると、この画面に戻ってくる。
 class StartupScreen extends StatefulWidget {
   const StartupScreen({super.key});
 
@@ -120,6 +124,30 @@ class _StartupScreenState extends State<StartupScreen> {
               _pill('許可する', dark: true, onTap: () => _finish(allow: true)),
               const SizedBox(height: 10),
               _pill('許可しない', dark: false, onTap: () => _finish(allow: false)),
+              const SizedBox(height: 28),
+              MonoCard(
+                onTap: _busy ? null : () => startTrialTour(context),
+                child: Row(
+                  children: [
+                    const Icon(Icons.play_circle_outline),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('まず体験してみる', style: Mono.text(17, weight: 600)),
+                          const SizedBox(height: 4),
+                          Text(
+                            '約1分。位置情報なしで、避難の流れを練習できます',
+                            style: Mono.text(13, color: Mono.sub, height: 1.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

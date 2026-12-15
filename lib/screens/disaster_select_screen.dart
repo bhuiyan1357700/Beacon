@@ -8,6 +8,7 @@ import '../mono/mono_widgets.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
 import 'emergency_screen.dart';
+import 'trial.dart';
 
 /// 災害を選ぶ（Beacon Mono）。参考：World Time の一覧。
 ///
@@ -120,6 +121,40 @@ class _DisasterSelectScreenState extends State<DisasterSelectScreen> {
           style: Mono.text(13, color: Mono.sub),
         ),
         const SizedBox(height: 20),
+        if (practice) ...[
+          MonoCard(
+            dark: true,
+            onTap: () => startTrialTour(context),
+            child: Row(
+              children: [
+                Icon(Icons.play_circle_outline, color: Mono.white),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ガイドつきで体験する',
+                        style: Mono.text(17, weight: 600, color: Mono.white),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '約1分。説明を読みながら、警報から到着までを通しで練習します',
+                        style: Mono.text(
+                          13,
+                          color: Mono.white.withValues(alpha: 0.75),
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: Mono.white),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         for (final type in DisasterType.displayOrder) ...[
           _DisasterRow(
             type: type,

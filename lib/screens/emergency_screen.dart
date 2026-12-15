@@ -8,7 +8,9 @@ import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
+import '../services/trial_tour.dart';
 import '../widgets/beacon_map.dart';
+import '../widgets/trial_coach.dart';
 import 'alarm_screen.dart';
 import 'navigation_screen.dart';
 import 'send_safe_screen.dart';
@@ -172,6 +174,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                   ],
                 ),
                 const SizedBox(height: 24),
+                const TrialCoach(step: TrialStep.alert),
                 Text(
                   '${_type.shortLabel}の\n警報',
                   style: Mono.text(64, weight: 500, height: 1.02),

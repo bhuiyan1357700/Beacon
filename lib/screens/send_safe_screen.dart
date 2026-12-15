@@ -5,6 +5,9 @@ import '../models/shelter.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
 import '../services/services.dart';
+import '../services/trial_tour.dart';
+import '../widgets/trial_coach.dart';
+import 'trial.dart';
 
 /// 「無事です」を送る（Beacon Mono・暗い画面）。
 ///
@@ -110,6 +113,10 @@ class _SendSafeScreenState extends State<SendSafeScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
+                TrialCoach(
+                  step: TrialStep.safe,
+                  onFinish: () => finishTrialTour(context),
+                ),
                 Semantics(
                   header: true,
                   child: Text(

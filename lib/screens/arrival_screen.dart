@@ -6,8 +6,11 @@ import '../models/disaster_type.dart';
 import '../models/shelter.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
+import '../services/trial_tour.dart';
+import '../widgets/trial_coach.dart';
 import 'home_screen.dart';
 import 'send_safe_screen.dart';
+import 'trial.dart';
 
 /// 到着（Beacon Mono）：大きな「着きました」と避難所の名前。
 class ArrivalScreen extends StatelessWidget {
@@ -52,7 +55,9 @@ class ArrivalScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
+                const TrialCoach(step: TrialStep.arrive),
+                const SizedBox(height: 8),
                 Text(
                   '避難所に\n着きました',
                   style: Mono.text(60, weight: 500, height: 1.05),
@@ -90,7 +95,10 @@ class ArrivalScreen extends StatelessWidget {
                 MonoCard(
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => SendSafeScreen(shelter: shelter),
+                      builder: (_) => SendSafeScreen(
+                        shelter: shelter,
+                        practice: TrialTour.instance.active,
+                      ),
                     ),
                   ),
                   child: Row(
@@ -113,17 +121,20 @@ class ArrivalScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(999),
-                    onTap: () => Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const HomeScreen(),
-                      ),
-                      (_) => false,
-                    ),
+                    // 体験中は、体験を終える（終わりの画面へ）
+                    onTap: () => TrialTour.instance.active
+                        ? finishTrialTour(context)
+                        : Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const HomeScreen(),
+                            ),
+                            (_) => false,
+                          ),
                     child: SizedBox(
                       height: 60,
                       child: Center(
                         child: Text(
-                          'ホームに戻る',
+                          TrialTour.instance.active ? '体験を終える' : 'ホームに戻る',
                           style: Mono.text(18, weight: 600, color: _c.onInk),
                         ),
                       ),

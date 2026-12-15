@@ -8,11 +8,13 @@ import '../data/app_settings.dart';
 import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
 import '../models/shelter.dart';
-import '../services/services.dart';
-import '../services/shelter_finder.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
+import '../services/services.dart';
+import '../services/shelter_finder.dart';
+import '../services/trial_tour.dart';
 import '../widgets/beacon_map.dart';
+import '../widgets/trial_coach.dart';
 import 'arrival_screen.dart';
 
 /// 避難所までの道案内画面。Figma「ナビ v2」。
@@ -306,6 +308,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
                             16,
                           ),
                           children: [
+                            const TrialCoach(step: TrialStep.navigate),
                             if (message != null)
                               Padding(
                                 padding: const EdgeInsets.symmetric(
