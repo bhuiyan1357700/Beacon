@@ -6,7 +6,15 @@ import 'package:beacon/models/disaster_type.dart';
 import 'package:beacon/models/geo_point.dart';
 import 'package:beacon/models/shelter.dart';
 import 'package:beacon/services/shelter_finder.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// テスト用：アプリの中のファイルの代わりに、ディスクのファイルを返す
+class _FileBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async =>
+      ByteData.sublistView(File(key).readAsBytesSync());
+}
 
 void main() {
   late List<Shelter> japan;
@@ -20,6 +28,14 @@ void main() {
     japan = list;
     expect(source, contains('国土地理院'));
     expect(asOf, isNotNull);
+  });
+
+  test('アプリと同じように、別の処理（Isolate）で全国の分を読み込める', () async {
+    await ShelterRepository.loadNationwide(bundle: _FileBundle());
+    expect(ShelterRepository.hasNationwide, isTrue);
+    expect(ShelterRepository.nationwideCount, greaterThan(100000));
+    expect(ShelterRepository.revision.value, greaterThan(0));
+    expect(ShelterRepository.nationwideDataLabel, isNotNull);
   });
 
   test('全国の避難所（国土地理院）が入っていて、神戸市の分は入っていない', () {

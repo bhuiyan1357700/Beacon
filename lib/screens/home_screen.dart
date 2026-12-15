@@ -109,7 +109,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${_type.shortLabel}の避難所 ・ 全国 '
+                  '${_type.shortLabel}の避難所 ・ '
+                  '${ShelterRepository.hasNationwide ? '全国' : '神戸市'} '
                   '${_thousands(ShelterRepository.shelters.length)}か所 ・ オフラインOK',
                   style: Mono.text(13, color: Mono.sub),
                 ),

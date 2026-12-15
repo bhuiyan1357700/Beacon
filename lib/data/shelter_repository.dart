@@ -129,10 +129,7 @@ class ShelterRepository {
           data.offsetInBytes,
           data.lengthInBytes,
         );
-        // 解凍と読み取りは別の処理で（画面が止まらないように）
-        final (list, source, asOf) = await runInBackground(
-          () => parseNationwide(bytes),
-        );
+        final (list, source, asOf) = await _parseInBackground(bytes);
         _nationwide = list;
         _nationwideSource = source;
         _nationwideAsOf = asOf;
@@ -146,6 +143,14 @@ class ShelterRepository {
     }();
     return loading.future;
   }
+
+  /// 解凍と読み取りは別の処理（Isolate）で（画面が止まらないように）。
+  ///
+  /// 別の関数にしているのは、別の処理に渡す関数が [bytes] 以外を持たないようにするため。
+  /// loadNationwide の中で書くと、送れない Completer まで一緒に送ろうとして失敗する。
+  static Future<(List<Shelter>, String?, String?)> _parseInBackground(
+    Uint8List bytes,
+  ) => runInBackground(() => parseNationwide(bytes));
 
   /// 全国版のファイル（gzip で圧縮した JSON）の中身を読む
   static (List<Shelter>, String?, String?) parseNationwide(Uint8List gz) {
