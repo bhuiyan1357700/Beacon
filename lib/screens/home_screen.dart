@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/my_places.dart';
 import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
 import '../mono/mono_nav.dart';
@@ -11,6 +12,7 @@ import '../widgets/beacon_map.dart';
 import 'disaster_select_screen.dart';
 import 'map_screen.dart';
 import 'navigation_screen.dart';
+import 'place_edit_screen.dart';
 
 /// ホーム（Beacon Mono）。参考：World Time の一覧。
 ///
@@ -39,17 +41,28 @@ class _HomeScreenState extends State<HomeScreen> {
   DisasterType _type = DisasterType.earthquake;
   GeoPoint? _here;
 
+  /// 見ている「よくいる場所」。null なら現在地
+  String? _placeId;
+
+  SavedPlace? get _place =>
+      MyPlaces.instance.places.where((p) => p.id == _placeId).firstOrNull;
+
+  /// 近くの避難所を探す場所（選んだ「よくいる場所」か、現在地）
+  GeoPoint? get _origin => _place?.location ?? _here;
+
   @override
   void initState() {
     super.initState();
     _locate();
     // 全国の避難所を読み終えたら、近くの避難所を出し直す
     ShelterRepository.revision.addListener(_refresh);
+    MyPlaces.instance.addListener(_refresh);
   }
 
   @override
   void dispose() {
     ShelterRepository.revision.removeListener(_refresh);
+    MyPlaces.instance.removeListener(_refresh);
     super.dispose();
   }
 
@@ -67,10 +80,17 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<ShelterMatch> get _matches {
-    final here = _here;
+    final here = _origin;
     if (here == null) return const [];
     return ShelterFinder(ShelterRepository.shelters)
         .nearestFor(_type, here.latitude, here.longitude, limit: 3);
+  }
+
+  Future<void> _addPlace() async {
+    final added = await Navigator.of(context).push<SavedPlace?>(
+      MaterialPageRoute(builder: (_) => const PlaceEditScreen()),
+    );
+    if (added != null && mounted) setState(() => _placeId = added.id);
   }
 
   void _guideTo(ShelterMatch match) {
@@ -115,6 +135,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: Mono.text(13, color: Mono.sub),
                 ),
                 const SizedBox(height: 16),
+                // どこの近くの避難所を見るか（現在地・よくいる場所）
+                _PlaceChips(
+                  selectedId: _placeId,
+                  onSelect: (id) => setState(() => _placeId = id),
+                  onAdd: _addPlace,
+                ),
+                const SizedBox(height: 10),
                 // 災害は、その災害の色と名前のチップで選ぶ（色と文字の両方で分かる。Kairi の提案）
                 DisasterChips(
                   types: _types,
@@ -154,7 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             Positioned.fill(
                               child: IgnorePointer(
                                 child: BeaconMap(
-                                  position: _here,
+                                  position: _origin,
                                   pins: [
                                     for (final m in matches) m.shelter.location,
                                   ],
@@ -177,7 +204,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (_here == null)
+                if (_place case final place?) ...[
+                  MonoNote(
+                    '${place.name}の近くの避難所です。押すと、いまいる場所から案内します',
+                    icon: placeIcon(place.kind),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (_origin == null)
                   MonoCard(
                     child: Text(
                       '現在地を確認しています…',
@@ -383,8 +417,90 @@ class _EvacuateButton extends StatelessWidget {
   }
 }
 
+/// 「現在地」と、よくいる場所のチップ（横にスクロール）。最後に「＋ 場所」
+class _PlaceChips extends StatelessWidget {
+  const _PlaceChips({
+    required this.selectedId,
+    required this.onSelect,
+    required this.onAdd,
+  });
+
+  final String? selectedId;
+  final ValueChanged<String?> onSelect;
+  final VoidCallback onAdd;
+
+  Widget _chip({
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? Mono.ink : Mono.white,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: selected ? Mono.white : Mono.ink),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: Mono.text(
+                    15,
+                    weight: 500,
+                    color: selected ? Mono.white : Mono.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final places = MyPlaces.instance.places;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _chip(
+            icon: Icons.near_me_outlined,
+            label: '現在地',
+            selected: selectedId == null,
+            onTap: () => onSelect(null),
+          ),
+          for (final p in places)
+            _chip(
+              icon: placeIcon(p.kind),
+              label: p.name,
+              selected: selectedId == p.id,
+              onTap: () => onSelect(p.id),
+            ),
+          if (!MyPlaces.instance.isFull)
+            _chip(
+              icon: Icons.add,
+              label: places.isEmpty ? '家や職場を登録' : '場所',
+              selected: false,
+              onTap: onAdd,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 数を「115,982」の形にする
-String _thousands(int n) => n.toString().replaceAllMapped(
-  RegExp(r'\B(?=(\d{3})+(?!\d))'),
-  (_) => ',',
-);
+String _thousands(int n) =>
+    n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');

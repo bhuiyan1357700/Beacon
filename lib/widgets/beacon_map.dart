@@ -29,6 +29,7 @@ class BeaconMap extends StatefulWidget {
     this.alternativeRoutes = const [],
     this.routeColor = AppColors.navy,
     this.onLocate,
+    this.onTapPoint,
   });
 
   /// 現在地（青い丸）
@@ -49,6 +50,9 @@ class BeaconMap extends StatefulWidget {
   final VoidCallback? onLocate;
 
   /// 地図の絵を読むか。テストではネットに出ないように false にする。
+  /// 地図を押した場所（場所を選ぶ画面で使う）。null なら何もしない
+  final void Function(GeoPoint point)? onTapPoint;
+
   static bool showTiles = true;
 
   /// 国土地理院タイル（淡色地図）。利用には「出典：国土地理院」の表示が必要。
@@ -158,6 +162,9 @@ class _BeaconMapState extends State<BeaconMap> {
             initialCenter: BeaconMap._kobe,
             initialZoom: 14,
             initialCameraFit: _fit,
+            onTap: widget.onTapPoint == null
+                ? null
+                : (_, p) => widget.onTapPoint!(GeoPoint(p.latitude, p.longitude)),
             minZoom: 5,
             maxZoom: 18,
             backgroundColor: dark

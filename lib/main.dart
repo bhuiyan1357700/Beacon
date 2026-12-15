@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'data/app_settings.dart';
 import 'data/browser_settings_storage.dart';
 import 'data/first_launch.dart';
+import 'data/my_places.dart';
 import 'data/settings_store.dart';
 import 'data/shelter_repository.dart';
 import 'data/user_profile.dart';
@@ -43,6 +44,7 @@ Future<void> main() async {
     settings: AppSettings.instance,
     location: location,
     profile: UserProfile.instance,
+    places: MyPlaces.instance,
   );
   // 「あなたについて」の答えに合わせて、歩く速さ（徒歩◯分）を変える
   void useProfile() =>

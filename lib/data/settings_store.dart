@@ -8,11 +8,13 @@ import 'package:path_provider/path_provider.dart';
 
 import '../services/app_location_service.dart';
 import 'app_settings.dart';
+import 'my_places.dart';
 import 'user_profile.dart';
 
 /// 設定を端末に覚えておく（アプリを閉じても、次に開いたときに戻る）。
 ///
-/// 覚えるもの：文字の大きさ・フリガナ・言語・音声案内・デモモード・「あなたについて」の答え。
+/// 覚えるもの：文字の大きさ・フリガナ・言語・音声案内・デモモード・「あなたについて」の答え・
+/// よくいる場所。
 /// 端末の小さなファイル（settings.json）に書く。読めない・書けないときは、
 /// いつもの設定（標準）で動く。アプリは止めない。
 class SettingsStore {
@@ -27,6 +29,7 @@ class SettingsStore {
     required AppSettings settings,
     AppLocationService? location,
     UserProfile? profile,
+    MyPlaces? places,
   }) async {
     final saved = await _read();
     settings.restore(
@@ -39,6 +42,11 @@ class SettingsStore {
     );
     if (location != null && saved['demoMode'] is bool) {
       location.forceDemo = saved['demoMode']! as bool;
+    }
+    if (places != null && saved['places'] is List) {
+      places.restore([
+        for (final p in saved['places']! as List) ?SavedPlace.fromJson(p),
+      ]);
     }
     if (profile != null && saved['profile'] is Map) {
       final p = saved['profile']! as Map;
@@ -66,10 +74,13 @@ class SettingsStore {
           'gender': profile.gender?.name,
           'needs': [for (final n in profile.needs) n.name],
         },
+      if (places != null)
+        'places': [for (final p in places.places) p.toJson()],
     });
     settings.addListener(save);
     location?.addListener(save);
     profile?.addListener(save);
+    places?.addListener(save);
   }
 
   /// 書き終わるのを待つ（テスト用）

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_settings.dart';
+import '../data/my_places.dart';
 import '../data/shelter_repository.dart';
 import '../data/user_profile.dart';
 import '../mono/mono_nav.dart';
@@ -8,6 +9,7 @@ import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
 import '../services/services.dart';
 import 'credits_screen.dart';
+import 'places_screen.dart';
 import 'prep_screen.dart';
 import 'profile_screen.dart';
 
@@ -271,6 +273,20 @@ class SettingsScreen extends StatelessWidget {
                   MaterialPageRoute<void>(
                     builder: (_) => const ProfileScreen(),
                   ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            ListenableBuilder(
+              listenable: MyPlaces.instance,
+              builder: (context, _) => _LinkCard(
+                icon: Icons.place_outlined,
+                title: 'よくいる場所',
+                body: MyPlaces.instance.places.isEmpty
+                    ? '家・職場・学校などを登録すると、その近くの避難所を見られます'
+                    : MyPlaces.instance.places.map((p) => p.name).join('・'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const PlacesScreen()),
                 ),
               ),
             ),
