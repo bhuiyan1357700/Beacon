@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/my_places.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
+import '../services/app_location_service.dart';
 import '../services/area_packs.dart';
 import '../widgets/area_pack_offer.dart';
 
@@ -141,7 +142,13 @@ class _AreaPacksScreenState extends State<AreaPacksScreen> {
                         ),
                       ),
                     ],
-                    if (MyPlaces.instance.places.isNotEmpty) ...[
+                    // よくいる場所のうち、まだ入れていない地域があるときだけ
+                    if (MyPlaces.instance.places.any(
+                      (pl) =>
+                          !AppLocationService.isInKobe(pl.location) &&
+                          packs.installedFor(pl.location) == null &&
+                          packs.availableFor(pl.location) != null,
+                    )) ...[
                       const SizedBox(height: 24),
                       Text('よくいる場所の地域', style: Mono.text(13, color: Mono.sub)),
                       const SizedBox(height: 8),

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- デバッグ版だけ：エミュレーターから、このパソコン（10.0.2.2）の http のサーバーに
+     つなげるようにする（道のデータ・避難所データを、公開する前に試すため）。
+     リリース版には入らない（src/debug の中だけ）。 -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

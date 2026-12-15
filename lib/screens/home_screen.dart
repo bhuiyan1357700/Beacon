@@ -212,8 +212,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 10),
                 ],
-                // 道のデータが無い地域なら、入れることを勧める
-                if (_origin case final o?) AreaPackOffer(point: o),
                 if (_origin == null)
                   MonoCard(
                     child: Text(
@@ -244,6 +242,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     case final note?) ...[
                   const SizedBox(height: 4),
                   MonoNote(note),
+                ],
+                // 道のデータが無い地域なら、入れることを勧める
+                // （避難所の一覧を先に。いちばん近い避難所が見えなくならないように）
+                if (_origin case final o?) ...[
+                  const SizedBox(height: 12),
+                  AreaPackOffer(point: o),
                 ],
               ],
             ),
