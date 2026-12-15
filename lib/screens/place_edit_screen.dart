@@ -94,6 +94,8 @@ class _PlaceEditScreenState extends State<PlaceEditScreen> {
                     avatar: Icon(placeIcon(k), size: 18),
                     label: Text(k.label, style: Mono.text(15, weight: 500)),
                     selected: _kind == k,
+                    // アイコンがあるので、チェックの印は出さない（重なって見えるため）
+                    showCheckmark: false,
                     onSelected: (_) => setState(() => _kind = k),
                   ),
               ],
