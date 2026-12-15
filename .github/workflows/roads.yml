@@ -1,0 +1,50 @@
+# 全国のエリアパック（市区町村ごとの道のデータ）を作って、アプリに届ける。
+#
+# - 毎月1日（日本時間 3:00）と、Actions の画面で「Run workflow」を押したときに動く
+#   （一部の都道府県だけ作り直すときは、prefectures に「27 28」のようにコードを入れる）
+# - Geofabrik の日本全体の OpenStreetMap ファイルから tools/publish_roads.py で作る
+# - 都道府県ごとのリリース「roads-27」などにパックを、「roads」に一覧（roads-index.json）を置く
+# - アプリは一覧を見て、使う人が選んだ市区町村のパックだけをダウンロードする
+#
+# 地図データ：© OpenStreetMap contributors（ODbL）。公開されている道のデータで、個人の情報は入っていない。
+# 毎月の自動の動きは、main に入ってから始まる。全部作ると数時間かかる。
+name: Road data
+
+on:
+  schedule:
+    - cron: '0 18 1 * *' # 毎月1日 18:00 UTC ＝ 2日 3:00 日本時間
+  workflow_dispatch:
+    inputs:
+      prefectures:
+        description: '作る都道府県のコード（2けた、スペース区切り。空ならすべて）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write # リリースにファイルを置くため
+
+concurrency:
+  group: roads
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install osmium
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y osmium-tool
+          pip install osmium
+
+      - name: Build and publish the area packs
+        run: python tools/publish_roads.py "$RUNNER_TEMP/roads" --prefectures "${{ inputs.prefectures }}"

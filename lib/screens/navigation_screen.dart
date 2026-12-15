@@ -16,6 +16,7 @@ import '../services/personal_advice.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
 import '../services/trial_tour.dart';
+import '../widgets/area_pack_offer.dart';
 import '../widgets/beacon_map.dart';
 import '../widgets/trial_coach.dart';
 import 'arrival_screen.dart';
@@ -51,6 +52,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   StreamSubscription<GeoPoint>? _positions;
   String? _error;
   String? _lastAnnouncement;
+
   /// 声で読み上げないか。設定の「音声案内」が OFF なら、はじめから消音
   bool _muted = !AppSettings.instance.voiceGuidance;
   bool _rerouting = false;
@@ -120,6 +122,20 @@ class _NavigationScreenState extends State<NavigationScreen> {
     } on LocationUnavailableException {
       _fail('現在地がわかりません。位置情報をオンにしてください');
     }
+  }
+
+  /// 道のデータを入れたので、コンパスの案内をやめて、道に沿ったルートで案内し直す
+  Future<void> _restartWithRoads() async {
+    await _positions?.cancel();
+    await _headings?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _compass = null;
+      _compassUpdate = null;
+      _arrived = false;
+      _error = null;
+    });
+    await _start();
   }
 
   void _onCompassPosition(CompassGuidance compass, GeoPoint position) {
@@ -553,6 +569,15 @@ class _NavigationScreenState extends State<NavigationScreen> {
                               '案内板や、周りの人の指示も確かめてください。',
                               icon: Icons.warning_amber_rounded,
                             ),
+                            // 電波があれば、この地域の道のデータを入れて、道に沿った案内に切り替えられる
+                            if (update != null) ...[
+                              const SizedBox(height: 12),
+                              AreaPackOffer(
+                                point: update.position,
+                                dark: true,
+                                onInstalled: _restartWithRoads,
+                              ),
+                            ],
                             if (_shelterCaution case final c?) ...[
                               const SizedBox(height: 8),
                               MonoNote(c, icon: Icons.warning_amber_rounded),
@@ -746,9 +771,7 @@ class _RemainingBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final time = Duration(
-      seconds: (remainingMeters / walkingSpeed).round(),
-    );
+    final time = Duration(seconds: (remainingMeters / walkingSpeed).round());
     final eta = DateTime.now().add(time);
     final etaText = '${eta.hour}:${eta.minute.toString().padLeft(2, '0')}';
     // 文字を大きくしても はみ出さないよう、入りきらなければ次の行へ

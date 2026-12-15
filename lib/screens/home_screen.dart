@@ -8,6 +8,7 @@ import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
+import '../widgets/area_pack_offer.dart';
 import '../widgets/beacon_map.dart';
 import 'disaster_select_screen.dart';
 import 'map_screen.dart';
@@ -211,6 +212,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 10),
                 ],
+                // 道のデータが無い地域なら、入れることを勧める
+                if (_origin case final o?) AreaPackOffer(point: o),
                 if (_origin == null)
                   MonoCard(
                     child: Text(

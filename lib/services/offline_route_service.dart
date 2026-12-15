@@ -40,9 +40,12 @@ class OfflineRouteService implements RouteService {
       data.offsetInBytes,
       data.lengthInBytes,
     );
-    final graph = await _background(() => RoadGraph.fromGzip(bytes));
-    return OfflineRouteService(graph);
+    return fromGzipBytes(bytes);
   }
+
+  /// 道のデータ（gzip で圧縮した BRG1）から作る。ダウンロードしたエリアパックにも使う
+  static Future<OfflineRouteService> fromGzipBytes(Uint8List bytes) async =>
+      OfflineRouteService(await _background(() => RoadGraph.fromGzip(bytes)));
 
   /// 出発地・避難所から道までの、いちばん遠くてよい距離
   static const maxSnapMeters = 500.0;

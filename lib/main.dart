@@ -17,6 +17,8 @@ import 'data/user_profile.dart';
 import 'screens/home_screen.dart';
 import 'screens/startup_screen.dart';
 import 'services/personal_advice.dart';
+import 'services/area_packs.dart';
+import 'services/area_route_service.dart';
 import 'services/services.dart';
 import 'services/shelter_updater.dart';
 import 'mono/mono_theme.dart';
@@ -68,17 +70,52 @@ Future<void> main() async {
   // デモのときだけ、ナビを始めたら 8倍速でルートを歩く（本物の GPS のときは歩かない）
   Services.simulatedWalkSpeedup = 8;
   // ルート：アプリに入っている神戸市の道で計算する（電波が無くても動く）。
-  // 読めなかったときだけ、仮のルート（L字）にする
+  // ほかの市区町村は、ダウンロードしたエリアパックの道で計算する
+  RouteService? kobe;
   try {
-    Services.routes = await OfflineRouteService.load();
+    kobe = await OfflineRouteService.load();
   } on Object catch (e) {
-    debugPrint('道のデータを読めませんでした。仮のルートを使います：$e');
+    debugPrint('神戸市の道のデータを読めませんでした：$e');
+  }
+  final packs = await _areaPacks();
+  if (packs != null) {
+    Services.routes = AreaRouteService(builtIn: kobe, packs: packs);
+    // 道のデータの一覧を新しくする（1日1回まで。電波が無ければ何もしない）
+    unawaited(packs.refreshIndex());
+  } else if (kobe != null) {
+    Services.routes = kobe;
+  } else {
+    debugPrint('道のデータがありません。仮のルートを使います');
   }
 
   // はじめての起動なら、位置情報をお願いするスタート画面から始める
   final firstLaunch = await FirstLaunch.isFirstLaunch();
 
   runApp(BeaconApp(showStartup: firstLaunch));
+}
+
+/// 道のデータの一覧の場所。エミュレーターで試すときは
+/// --dart-define=BEACON_ROADS_INDEX=http://10.0.2.2:8766/roads-index.json のように変えられる
+const _roadsIndexUrl = String.fromEnvironment(
+  'BEACON_ROADS_INDEX',
+  defaultValue: AreaPacks.defaultIndexUrl,
+);
+
+/// エリアパック（市区町村ごとの道のデータ）。Web 版・フォルダが取れないときは null
+Future<AreaPacks?> _areaPacks() async {
+  if (kIsWeb) return null;
+  try {
+    final dir = await getApplicationSupportDirectory();
+    final packs = AreaPacks.instance = AreaPacks(
+      directory: Directory(p.join(dir.path, 'roads')),
+      indexUrl: _roadsIndexUrl,
+    );
+    await packs.init();
+    return packs;
+  } on Object catch (e) {
+    debugPrint('道のデータのフォルダを使えません：$e');
+    return null;
+  }
 }
 
 /// ダウンロードした避難所データを置くフォルダ（Web 版・取れないときは null）

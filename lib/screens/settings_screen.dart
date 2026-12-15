@@ -7,8 +7,10 @@ import '../data/user_profile.dart';
 import '../mono/mono_nav.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
+import '../services/area_packs.dart';
 import '../services/services.dart';
 import '../services/shelter_updater.dart';
+import 'area_packs_screen.dart';
 import 'credits_screen.dart';
 import 'places_screen.dart';
 import 'prep_screen.dart';
@@ -219,12 +221,18 @@ class SettingsScreen extends StatelessWidget {
               ].join('\n'),
             ),
             const SizedBox(height: 10),
-            _InfoCard(
-              label: '道のデータがある地域',
-              title: '神戸市',
+            _LinkCard(
+              icon: Icons.alt_route,
+              title: '道のデータがある地域',
               body:
-                  '${_wards.join('・')}\n'
-                  'ほかの地域では、避難所の方角と距離で案内します（コンパスの案内）',
+                  '神戸市（${_wards.join('・')}）'
+                  '${[for (final p in AreaPacks.instance?.installed.values ?? const <AreaPack>[]) '・${p.shortName}'].join()}\n'
+                  'ほかの市区町村の道も入れられます。入れていない地域では、避難所の方角と距離で案内します',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AreaPacksScreen(),
+                ),
+              ),
             ),
             const SizedBox(height: 10),
             const _InfoCard(

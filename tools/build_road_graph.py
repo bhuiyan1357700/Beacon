@@ -40,19 +40,12 @@ def haversine_m(lat1, lng1, lat2, lng2):
     return 2 * r * math.asin(math.sqrt(a))
 
 
-def main(sources, dst):
-    coords = {}
-    ways = {}
-    for src in sources:
-        with open(src, encoding='utf-8') as f:
-            data = json.load(f)
-        for el in data['elements']:
-            if el['type'] == 'node':
-                coords[el['id']] = (el['lat'], el['lon'])
-            elif el['type'] == 'way':
-                ways[el['id']] = el['nodes']
-    ways = list(ways.values())
-    print(f'OSM: 点 {len(coords):,} ・ 道 {len(ways):,}')
+def build_graph(coords, ways):
+    """OSM の点（id → (緯度, 経度)）と道（点の id の並び）から、BRG1 の中身（圧縮前）を作る。
+
+    いちばん大きくつながっている部分だけを残す。全国の道のデータ（tools/build_area_packs.py）でも使う。
+    返り値：(中身, 点の数, 道の数, 緯度×10^7, 経度×10^7, 長さ（10cm）)
+    """
 
     # 隣どうしの点をつなぐ（向きなし）
     adj = {}
@@ -81,7 +74,6 @@ def main(sources, dst):
                     queue.append(m)
         if len(comp) > len(best):
             best = comp
-    print(f'つながっている点：{len(best):,} / {len(adj):,}')
 
     # 番号を付け直す（緯度の順に並べると、近い点が近い番号になる）
     best.sort(key=lambda n: (coords[n][0], coords[n][1]))
@@ -114,6 +106,23 @@ def main(sources, dst):
         struct.pack(f'<{e_count}I', *targets),
         struct.pack(f'<{e_count}H', *lengths),
     ])
+    return raw, n_count, e_count, lat, lng, lengths
+
+
+def main(sources, dst):
+    coords = {}
+    ways = {}
+    for src in sources:
+        with open(src, encoding='utf-8') as f:
+            data = json.load(f)
+        for el in data['elements']:
+            if el['type'] == 'node':
+                coords[el['id']] = (el['lat'], el['lon'])
+            elif el['type'] == 'way':
+                ways[el['id']] = el['nodes']
+    ways = list(ways.values())
+    print(f'OSM: 点 {len(coords):,} ・ 道 {len(ways):,}')
+    raw, n_count, e_count, lat, lng, lengths = build_graph(coords, ways)
     with gzip.open(dst, 'wb', compresslevel=9) as f:
         f.write(raw)
 
