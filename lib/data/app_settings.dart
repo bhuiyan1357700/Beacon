@@ -39,14 +39,19 @@ class AppSettings extends ChangeNotifier {
   FontSizeLevel _fontSize = FontSizeLevel.normal;
   bool _furigana = true;
   AppLanguage _language = AppLanguage.japanese;
+  bool _voiceGuidance = true;
 
   FontSizeLevel get fontSize => _fontSize;
   bool get furigana => _furigana;
   AppLanguage get language => _language;
 
+  /// 道案内を声で読み上げるか（ナビ画面の「消音」は、その案内のあいだだけ）
+  bool get voiceGuidance => _voiceGuidance;
+
   set fontSize(FontSizeLevel value) => _set(() => _fontSize = value);
   set furigana(bool value) => _set(() => _furigana = value);
   set language(AppLanguage value) => _set(() => _language = value);
+  set voiceGuidance(bool value) => _set(() => _voiceGuidance = value);
 
   void _set(VoidCallback change) {
     change();
@@ -58,10 +63,12 @@ class AppSettings extends ChangeNotifier {
     FontSizeLevel? fontSize,
     bool? furigana,
     AppLanguage? language,
+    bool? voiceGuidance,
   }) => _set(() {
     _fontSize = fontSize ?? _fontSize;
     _furigana = furigana ?? _furigana;
     _language = language ?? _language;
+    _voiceGuidance = voiceGuidance ?? _voiceGuidance;
   });
 
   /// 最初の状態に戻す（テスト用）
@@ -69,5 +76,6 @@ class AppSettings extends ChangeNotifier {
     _fontSize = FontSizeLevel.normal;
     _furigana = true;
     _language = AppLanguage.japanese;
+    _voiceGuidance = true;
   });
 }

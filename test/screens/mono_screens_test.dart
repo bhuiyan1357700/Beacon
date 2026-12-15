@@ -201,6 +201,21 @@ void main() {
       expect(find.text('音声案内 OFF'), findsOneWidget);
     });
 
+    testWidgets('設定で音声案内を OFF にしていると、はじめから消音', (tester) async {
+      final speech = SilentSpeechService();
+      Services.speech = speech;
+      AppSettings.instance.voiceGuidance = false;
+      addTearDown(Services.useFakes);
+      addTearDown(AppSettings.instance.reset);
+
+      await pumpScreen(
+        tester,
+        NavigationScreen(match: match, disasterType: DisasterType.earthquake),
+      );
+      expect(find.text('音声案内 OFF'), findsOneWidget);
+      expect(speech.spoken, isEmpty);
+    });
+
     testWidgets('地図に切り替えられる', (tester) async {
       await pumpScreen(
         tester,

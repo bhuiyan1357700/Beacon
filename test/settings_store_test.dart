@@ -21,6 +21,7 @@ void main() {
 
     settings.fontSize = FontSizeLevel.max;
     settings.furigana = false;
+    settings.voiceGuidance = false;
     location.forceDemo = true;
     await store.flushed;
 
@@ -32,6 +33,7 @@ void main() {
         .attach(settings: settings, location: location2);
     expect(settings.fontSize, FontSizeLevel.max);
     expect(settings.furigana, isFalse);
+    expect(settings.voiceGuidance, isFalse);
     expect(settings.language, AppLanguage.japanese);
     expect(location2.forceDemo, isTrue);
   });
@@ -42,6 +44,7 @@ void main() {
         .attach(settings: settings, location: location);
     expect(settings.fontSize, FontSizeLevel.normal);
     expect(settings.furigana, isTrue);
+    expect(settings.voiceGuidance, isTrue);
     expect(location.forceDemo, isFalse);
   });
 

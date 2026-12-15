@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/app_settings.dart';
 import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
 import '../models/shelter.dart';
@@ -45,7 +46,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
   StreamSubscription<GeoPoint>? _positions;
   String? _error;
   String? _lastAnnouncement;
-  bool _muted = false;
+  /// 声で読み上げないか。設定の「音声案内」が OFF なら、はじめから消音
+  bool _muted = !AppSettings.instance.voiceGuidance;
   bool _rerouting = false;
   bool _arrived = false;
   bool _showMap = false;

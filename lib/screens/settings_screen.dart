@@ -11,6 +11,7 @@ import 'credits_screen.dart';
 /// 設定（Beacon Mono）
 ///
 /// - 文字の大きさ・フリガナ・言語（フリガナと日本語以外の言語は「準備中」）
+/// - 音声案内（道案内を声で読み上げるか）
 /// - デモモード（現在地）
 /// - 避難所・道・地図のデータ（出典・時点・保存エリア）と、最新のデータの確認
 /// - 体験モードについて
@@ -101,6 +102,15 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 10),
+            _SwitchCard(
+              title: '音声案内',
+              body: settings.voiceGuidance
+                  ? '道案内を声で読み上げます。案内の途中でも「消音」で止められます'
+                  : '道案内を読み上げません。画面の文字と矢印で案内します',
+              value: settings.voiceGuidance,
+              onChanged: (v) => settings.voiceGuidance = v,
             ),
             const SizedBox(height: 10),
             _SwitchCard(

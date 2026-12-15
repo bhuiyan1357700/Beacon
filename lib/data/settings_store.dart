@@ -11,7 +11,7 @@ import 'app_settings.dart';
 
 /// 設定を端末に覚えておく（アプリを閉じても、次に開いたときに戻る）。
 ///
-/// 覚えるもの：文字の大きさ・フリガナ・言語・デモモード。
+/// 覚えるもの：文字の大きさ・フリガナ・言語・音声案内・デモモード。
 /// 端末の小さなファイル（settings.json）に書く。読めない・書けないときは、
 /// いつもの設定（標準）で動く。アプリは止めない。
 class SettingsStore {
@@ -31,6 +31,9 @@ class SettingsStore {
       fontSize: _byName(FontSizeLevel.values, saved['fontSize']),
       furigana: saved['furigana'] is bool ? saved['furigana']! as bool : null,
       language: _byName(AppLanguage.values, saved['language']),
+      voiceGuidance: saved['voiceGuidance'] is bool
+          ? saved['voiceGuidance']! as bool
+          : null,
     );
     if (location != null && saved['demoMode'] is bool) {
       location.forceDemo = saved['demoMode']! as bool;
@@ -40,6 +43,7 @@ class SettingsStore {
       'fontSize': settings.fontSize.name,
       'furigana': settings.furigana,
       'language': settings.language.name,
+      'voiceGuidance': settings.voiceGuidance,
       'demoMode': ?location?.forceDemo,
     });
     settings.addListener(save);
