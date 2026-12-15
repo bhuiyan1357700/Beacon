@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/my_places.dart';
@@ -41,6 +43,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   DisasterType _type = DisasterType.earthquake;
   GeoPoint? _here;
+  StreamSubscription<GeoPoint>? _positions;
+  late final AppLifecycleListener _lifecycle;
+
+  /// これだけ動いたら、近い避難所を出し直す（メートル）
+  static const _refreshMeters = 20.0;
 
   /// 見ている「よくいる場所」。null なら現在地
   String? _placeId;
@@ -54,7 +61,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _locate();
+    _follow();
+    // アプリが見えないあいだは GPS を止め（電池のため）、戻ったら今の場所で出し直す。
+    // （許可をたずねる画面が出ただけでは hide にならないので、くり返したずねることはない）
+    _lifecycle = AppLifecycleListener(onHide: _unfollow, onShow: _follow);
     // 全国の避難所を読み終えたら、近くの避難所を出し直す
     ShelterRepository.revision.addListener(_refresh);
     MyPlaces.instance.addListener(_refresh);
@@ -62,6 +72,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _unfollow();
     ShelterRepository.revision.removeListener(_refresh);
     MyPlaces.instance.removeListener(_refresh);
     super.dispose();
@@ -71,13 +83,27 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _locate() async {
-    try {
-      final here = await Services.location.currentPosition();
-      if (mounted) setState(() => _here = here);
-    } on LocationUnavailableException {
-      // 位置が取れないときは一覧を出さない
+  /// 現在地を追いかける（動いたら、近い避難所も変わる）
+  void _follow() {
+    _unfollow();
+    _positions = Services.location.watchPosition().listen(
+      _moved,
+      // 位置が取れないときは、一覧を出さない（前の位置があればそのまま）
+      onError: (Object _) {},
+    );
+  }
+
+  void _unfollow() {
+    _positions?.cancel();
+    _positions = null;
+  }
+
+  void _moved(GeoPoint here) {
+    final last = _here;
+    if (!mounted || last != null && last.distanceTo(here) < _refreshMeters) {
+      return;
     }
+    setState(() => _here = here);
   }
 
   List<ShelterMatch> get _matches {

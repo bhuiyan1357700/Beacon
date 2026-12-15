@@ -49,8 +49,11 @@ class _SendSafeScreenState extends State<SendSafeScreen> {
       final here = await Services.location.currentPosition();
       if (!mounted) return;
       final location = Services.location;
-      _here = here;
       _demo = location is AppLocationService && location.usingDemo;
+      // 体験・デモでは本当には歩いていない（現在地は出発の場所のまま）ので、着いた避難所の場所にする
+      _here = _demo || widget.practice
+          ? widget.shelter?.location ?? here
+          : here;
       _compose();
     } on LocationUnavailableException {
       // 場所が分からなくても、文だけで送れる

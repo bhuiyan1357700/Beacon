@@ -91,7 +91,11 @@ class OfflineRouteService implements RouteService {
     ];
     EvacuationRoute toRoute(List<int> nodes) => dropFinalApproachTurns(
       buildRoute(
-        _cleanLine([from, for (final n in nodes) graph.pointOf(n), end]),
+        _cleanLine([
+          from,
+          ...trimEnds([for (final n in nodes) graph.pointOf(n)], from, end),
+          end,
+        ]),
         warnings: warnings,
       ),
     );
@@ -115,6 +119,52 @@ class OfflineRouteService implements RouteService {
       minSegmentMeters,
     );
   }
+}
+
+/// 道の線の両はしを、[from]・[to] にいちばん近い「道の上の場所」で切る。
+///
+/// ルートは交差点（点）から交差点までで探すので、いちばん近い交差点がうしろにあると、
+/// いったん戻ってから「引き返します」と言ってしまう。道のとちゅうから始めれば、戻らずにすむ。
+List<GeoPoint> trimEnds(List<GeoPoint> road, GeoPoint from, GeoPoint to) {
+  final head = _trimStart(road, from);
+  return _trimStart(head.reversed.toList(), to).reversed.toList();
+}
+
+/// はじめの [withinMeters] のうち、[p] にいちばん近い場所より前を切る
+List<GeoPoint> _trimStart(
+  List<GeoPoint> road,
+  GeoPoint p, {
+  double withinMeters = 200,
+}) {
+  if (road.length < 2) return road;
+  final metersPerLat = 6371000.0 * math.pi / 180;
+  final metersPerLng = metersPerLat * math.cos(p.latitude * math.pi / 180);
+  var best = p.distanceTo(road.first);
+  var bestPoint = road.first;
+  var bestSegment = 0;
+  var walked = 0.0;
+  for (var i = 0; i + 1 < road.length && walked < withinMeters; i++) {
+    final a = road[i], b = road[i + 1];
+    final dx = (b.longitude - a.longitude) * metersPerLng;
+    final dy = (b.latitude - a.latitude) * metersPerLat;
+    final len2 = dx * dx + dy * dy;
+    if (len2 == 0) continue;
+    final px = (p.longitude - a.longitude) * metersPerLng;
+    final py = (p.latitude - a.latitude) * metersPerLat;
+    final t = ((px * dx + py * dy) / len2).clamp(0.0, 1.0);
+    final q = GeoPoint(
+      a.latitude + (b.latitude - a.latitude) * t,
+      a.longitude + (b.longitude - a.longitude) * t,
+    );
+    final d = p.distanceTo(q);
+    if (d < best) {
+      best = d;
+      bestPoint = q;
+      bestSegment = i;
+    }
+    walked += a.distanceTo(b);
+  }
+  return [bestPoint, ...road.skip(bestSegment + 1)];
 }
 
 /// 到着の直前（[withinMeters] 以内）の曲がる案内を消す。
