@@ -5,6 +5,12 @@ import 'shelter.dart';
 /// 普段の歩行（約1.3m/s）より遅め。高齢者・子ども連れ・混雑を考えた値。
 const evacuationWalkingSpeed = 1.0;
 
+/// 今使っている人の歩く速さ（メートル/秒）。「徒歩◯分」・到着予定の計算に使う。
+///
+/// ふつうは [evacuationWalkingSpeed]。「あなたについて」で65歳以上・車いすなどを選ぶと
+/// 遅くなる（main.dart で PersonalAdvice.walkingSpeed を入れる）。
+double walkingSpeed = evacuationWalkingSpeed;
+
 /// 曲がり方などの動作
 enum Maneuver {
   depart('出発'),
@@ -66,7 +72,7 @@ class EvacuationRoute {
 
   /// 到着までのおおよその時間
   Duration get estimatedDuration =>
-      Duration(seconds: (distanceMeters / evacuationWalkingSpeed).round());
+      Duration(seconds: (distanceMeters / walkingSpeed).round());
 }
 
 /// ルート検索の結果：おすすめのルート＋別ルート。

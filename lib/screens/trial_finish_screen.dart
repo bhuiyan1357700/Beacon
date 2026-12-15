@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
+import 'profile_screen.dart';
 
 /// ガイドつきの体験の終わり：できたことの確認と、本番の準備へ。
 class TrialFinishScreen extends StatelessWidget {
@@ -17,6 +18,7 @@ class TrialFinishScreen extends StatelessWidget {
   ];
 
   static const _next = [
+    '「あなたについて」に答えて、あなたに合った避難のしかたと持ち物を見ておく',
     '位置情報を許可しておく（電波が無くても、近くの避難所が分かります）',
     '家・職場・学校など、よくいる場所の近くの避難所を見ておく',
     '「体験」から、ほかの災害（津波・洪水など）も練習しておく',
@@ -64,7 +66,12 @@ class TrialFinishScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(999),
               child: InkWell(
                 borderRadius: BorderRadius.circular(999),
-                onTap: () => Navigator.of(context).pop(),
+                // 体験を始めた画面に戻ってから、「あなたについて」を開く
+                onTap: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ProfileScreen(),
+                  ),
+                ),
                 child: SizedBox(
                   height: 60,
                   child: Center(

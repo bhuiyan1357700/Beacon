@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/shelter_repository.dart';
+import '../data/user_profile.dart';
 import '../models/disaster_type.dart';
 import '../models/shelter.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
+import '../services/personal_advice.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
 import '../services/trial_tour.dart';
@@ -186,6 +188,13 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                   _action(_type),
                   style: Mono.text(20, weight: 500, height: 1.5),
                 ),
+                // 「あなたについて」に答えていれば、その人への注意
+                for (final note in PersonalAdvice(
+                  UserProfile.instance,
+                ).alertNotes) ...[
+                  const SizedBox(height: 10),
+                  MonoNote(note, icon: Icons.person_outline),
+                ],
                 const SizedBox(height: 24),
                 if (primary != null) ...[
                   ClipRRect(

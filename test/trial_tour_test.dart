@@ -1,6 +1,7 @@
 // ガイドつきの体験のテスト（先生方のご意見：本番の前に、気軽に試せるように）。
 
 import 'package:beacon/screens/disaster_select_screen.dart';
+import 'package:beacon/screens/profile_screen.dart';
 import 'package:beacon/screens/startup_screen.dart';
 import 'package:beacon/screens/trial_finish_screen.dart';
 import 'package:beacon/services/services.dart';
@@ -76,8 +77,12 @@ void main() {
     expect(realMessages.sms, isEmpty);
     expect(realMessages.shared, isEmpty);
 
-    // 「本番の準備をする」で、始めた画面（体験）に戻る
+    // 「本番の準備をする」で「あなたについて」。閉じると、始めた画面（体験）に戻る
+    await tester.scrollUntilVisible(find.text('本番の準備をする'), 200);
     await tester.tap(find.text('本番の準備をする'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
     expect(find.byType(DisasterSelectScreen), findsOneWidget);
   });

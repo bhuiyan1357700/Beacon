@@ -8,10 +8,11 @@ import 'package:path_provider/path_provider.dart';
 
 import '../services/app_location_service.dart';
 import 'app_settings.dart';
+import 'user_profile.dart';
 
 /// 設定を端末に覚えておく（アプリを閉じても、次に開いたときに戻る）。
 ///
-/// 覚えるもの：文字の大きさ・フリガナ・言語・音声案内・デモモード。
+/// 覚えるもの：文字の大きさ・フリガナ・言語・音声案内・デモモード・「あなたについて」の答え。
 /// 端末の小さなファイル（settings.json）に書く。読めない・書けないときは、
 /// いつもの設定（標準）で動く。アプリは止めない。
 class SettingsStore {
@@ -25,6 +26,7 @@ class SettingsStore {
   Future<void> attach({
     required AppSettings settings,
     AppLocationService? location,
+    UserProfile? profile,
   }) async {
     final saved = await _read();
     settings.restore(
@@ -38,6 +40,19 @@ class SettingsStore {
     if (location != null && saved['demoMode'] is bool) {
       location.forceDemo = saved['demoMode']! as bool;
     }
+    if (profile != null && saved['profile'] is Map) {
+      final p = saved['profile']! as Map;
+      profile.restore(
+        age: _byName(AgeGroup.values, p['age']),
+        gender: _byName(Gender.values, p['gender']),
+        needs: p['needs'] is List
+            ? {
+                for (final n in p['needs'] as List)
+                  ?_byName(Need.values, n),
+              }
+            : null,
+      );
+    }
 
     void save() => _save({
       'fontSize': settings.fontSize.name,
@@ -45,9 +60,16 @@ class SettingsStore {
       'language': settings.language.name,
       'voiceGuidance': settings.voiceGuidance,
       'demoMode': ?location?.forceDemo,
+      if (profile != null)
+        'profile': {
+          'age': profile.age?.name,
+          'gender': profile.gender?.name,
+          'needs': [for (final n in profile.needs) n.name],
+        },
     });
     settings.addListener(save);
     location?.addListener(save);
+    profile?.addListener(save);
   }
 
   /// 書き終わるのを待つ（テスト用）

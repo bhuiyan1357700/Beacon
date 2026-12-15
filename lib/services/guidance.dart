@@ -39,7 +39,7 @@ class GuidanceUpdate {
 
   /// 到着までのおおよその時間
   Duration get remainingDuration => Duration(
-      seconds: (remainingDistanceMeters / evacuationWalkingSpeed).round());
+      seconds: (remainingDistanceMeters / walkingSpeed).round());
 }
 
 /// 1本のルートに沿った道案内。

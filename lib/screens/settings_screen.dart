@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../data/app_settings.dart';
 import '../data/shelter_repository.dart';
+import '../data/user_profile.dart';
 import '../mono/mono_nav.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
 import '../services/services.dart';
 import 'credits_screen.dart';
+import 'prep_screen.dart';
+import 'profile_screen.dart';
 
 /// 設定（Beacon Mono）
 ///
@@ -257,6 +260,30 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 28),
+            const _SectionLabel('あなたについて'),
+            ListenableBuilder(
+              listenable: UserProfile.instance,
+              builder: (context, _) => _LinkCard(
+                icon: Icons.person_outline,
+                title: 'あなたについて',
+                body: _profileSummary(UserProfile.instance),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ProfileScreen(),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _LinkCard(
+              icon: Icons.backpack_outlined,
+              title: 'あなたの持ち物',
+              body: '避難するときに持って出るもの',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const PrepScreen()),
+              ),
+            ),
+            const SizedBox(height: 28),
             const _SectionLabel('体験モードについて'),
             MonoCard(
               child: Text(
@@ -314,6 +341,55 @@ class _InfoCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 「あなたについて」の答えを1行に（例：65歳以上・ペットと一緒）
+String _profileSummary(UserProfile p) {
+  final parts = [
+    ?p.age?.label,
+    if (p.gender != null && p.gender != Gender.other) p.gender!.label,
+    for (final n in p.needs) n.label,
+  ];
+  return parts.isEmpty
+      ? 'まだ答えていません。答えると、あなたに合った避難のしかたと持ち物を出します'
+      : parts.join('・');
+}
+
+/// 押すと別の画面を開くカード
+class _LinkCard extends StatelessWidget {
+  const _LinkCard({
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MonoCard(
+    onTap: onTap,
+    child: Row(
+      children: [
+        Icon(icon, color: Mono.ink),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Mono.text(17, weight: 600)),
+              const SizedBox(height: 4),
+              Text(body, style: Mono.text(13, color: Mono.sub, height: 1.5)),
+            ],
+          ),
+        ),
+        const Icon(Icons.chevron_right_rounded, color: Mono.ink),
+      ],
+    ),
+  );
 }
 
 /// 区切りの見出し（小さな灰色の文字）

@@ -3,13 +3,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:vibration/vibration.dart';
 
 import '../data/app_settings.dart';
 import '../data/shelter_repository.dart';
+import '../data/user_profile.dart';
 import '../models/disaster_type.dart';
 import '../models/shelter.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
+import '../services/personal_advice.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
 import '../services/trial_tour.dart';
@@ -133,6 +136,16 @@ class _NavigationScreenState extends State<NavigationScreen> {
     if (text == null) return;
     _lastAnnouncement = text;
     if (!_muted) Services.speech.speak(text);
+    // 耳が聞こえにくい人には、振動でも知らせる（消音のときも）
+    if (PersonalAdvice(UserProfile.instance).vibrateGuidance) _buzz();
+  }
+
+  static Future<void> _buzz() async {
+    try {
+      await Vibration.vibrate(pattern: const [0, 400, 200, 400]);
+    } on Object {
+      // 振動できない端末・テストでは何もしない
+    }
   }
 
   void _fail(String message) {
@@ -734,7 +747,7 @@ class _RemainingBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final time = Duration(
-      seconds: (remainingMeters / evacuationWalkingSpeed).round(),
+      seconds: (remainingMeters / walkingSpeed).round(),
     );
     final eta = DateTime.now().add(time);
     final etaText = '${eta.hour}:${eta.minute.toString().padLeft(2, '0')}';

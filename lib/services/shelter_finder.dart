@@ -208,4 +208,4 @@ String formatDuration(Duration duration) {
 
 /// 歩いて何分かを「徒歩5分」の形にする
 String formatWalkTime(double meters) =>
-    '徒歩${formatDuration(Duration(seconds: (meters / evacuationWalkingSpeed).round()))}';
+    '徒歩${formatDuration(Duration(seconds: (meters / walkingSpeed).round()))}';
