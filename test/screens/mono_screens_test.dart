@@ -277,7 +277,7 @@ void main() {
       final page = find.byType(Scrollable).first;
 
       await tester.scrollUntilVisible(
-        find.text('保存エリア'),
+        find.text('道のデータがある地域'),
         200,
         scrollable: page,
       );

@@ -158,7 +158,7 @@ void main() {
       expect(plan.alternatives, hasLength(1));
     });
 
-    test('道から遠い場所では、見つからない', () async {
+    test('道から遠い場所では「道のデータが無い」（ナビはコンパスの案内になる）', () async {
       final g = grid(3);
       expect(
         () => OfflineRouteService(g).planRoute(
@@ -166,7 +166,7 @@ void main() {
           to: shelterAt(g.pointOf(8)),
           disasterType: DisasterType.earthquake,
         ),
-        throwsA(isA<RouteNotFoundException>()),
+        throwsA(isA<NoRoadDataException>()),
       );
     });
   });
@@ -221,13 +221,21 @@ void main() {
       expect(location.demo, isNull);
     });
 
-    test('神戸市の外なら、デモ（三宮駅付近）にする', () async {
+    test('神戸市の外でも日本の中なら、本物の GPS を使う（例：東京駅）', () async {
       final gps = FakeLocationService(start: const GeoPoint(35.68, 139.76));
+      final location = AppLocationService(gps: gps);
+      final here = await location.currentPosition();
+      expect(here, const GeoPoint(35.68, 139.76));
+      expect(location.usingDemo, isFalse);
+    });
+
+    test('日本の外なら、デモ（三宮駅付近）にする', () async {
+      final gps = FakeLocationService(start: const GeoPoint(51.50, -0.12));
       final location = AppLocationService(gps: gps);
       final here = await location.currentPosition();
       expect(here, demoLocation);
       expect(location.usingDemo, isTrue);
-      expect(location.demoReason, contains('神戸市の外'));
+      expect(location.demoReason, contains('日本の外'));
       expect(location.demo, isNotNull);
     });
 

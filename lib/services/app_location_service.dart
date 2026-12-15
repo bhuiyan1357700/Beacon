@@ -8,7 +8,10 @@ import 'location_service.dart';
 ///
 /// - 設定の「デモモード」が ON → いつもデモ（中間報告会など、神戸にいないとき）
 /// - GPS が使えない（許可されない・屋内で取れない）→ デモに切り替える
-/// - 現在地が神戸市の外 → デモに切り替える（道と避難所のデータが神戸市だけのため）
+/// - 現在地が日本の外 → デモに切り替える（避難所のデータが日本だけのため）
+///
+/// 神戸市の外でも、日本の中なら本物の GPS を使う（全国の避難所が入っている）。
+/// 道のデータは神戸市だけなので、神戸市の外ではナビが「方角と距離」の案内になる。
 ///
 /// デモのときは [demo] が入っていて、ナビ画面はルートを自動で歩く。
 /// どちらを使っているかは [usingDemo]・理由は [demoReason] で分かる（画面に出す）。
@@ -46,7 +49,14 @@ class AppLocationService extends ChangeNotifier implements LocationService {
     notifyListeners();
   }
 
-  /// 神戸市をおおう四角（道と避難所のデータがある範囲）
+  /// 日本をおおう四角（避難所のデータがある範囲。少し広め）
+  static bool isInJapan(GeoPoint p) =>
+      p.latitude >= 20 &&
+      p.latitude <= 46 &&
+      p.longitude >= 122 &&
+      p.longitude <= 154;
+
+  /// 神戸市をおおう四角（道のデータがある範囲）
   static bool isInKobe(GeoPoint p) =>
       p.latitude >= 34.58 &&
       p.latitude <= 34.94 &&
@@ -82,8 +92,8 @@ class AppLocationService extends ChangeNotifier implements LocationService {
     if (_forceDemo) return _demo.currentPosition();
     try {
       final here = await gps.currentPosition();
-      if (!isInKobe(here)) {
-        _useDemo('神戸市の外にいるため、デモ（三宮駅付近）で表示しています');
+      if (!isInJapan(here)) {
+        _useDemo('日本の外にいるため、デモ（三宮駅付近）で表示しています');
         return await _demo.currentPosition();
       }
       _useGps();
@@ -102,6 +112,6 @@ class AppLocationService extends ChangeNotifier implements LocationService {
       return;
     }
     yield first;
-    yield* gps.watchPosition().where(isInKobe);
+    yield* gps.watchPosition().where(isInJapan);
   }
 }

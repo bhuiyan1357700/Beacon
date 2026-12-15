@@ -7,7 +7,12 @@
      python tools/convert_shelters.py 20260501164727.xlsx --as-of 2026-04
 
 2. 国土地理院「指定緊急避難場所データ」(CSV)
+     https://hinanmap.gsi.go.jp/index.html （「ご利用上の注意」に同意してからダウンロード）
      python tools/convert_shelters.py ダウンロードしたCSV --city 神戸市
+
+   全国版（神戸市は 1. のデータを使うので外す）← アプリに入っているのはこれ
+     python tools/convert_shelters.py mergeFromCity_2.csv --exclude 兵庫県神戸市 \
+         --as-of 2026-12 --out assets/data/shelters_japan.json.gz
 
 出力の形（サイズを小さくするため配列で保存）:
     {"version": 2, "source": ..., "dataAsOf": "2026-04", "generated": ...,
@@ -24,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import json
 import re
 import sys
@@ -198,7 +204,7 @@ def find_column(header: list[str], *keywords: str, required: bool = True) -> int
     return None
 
 
-def convert_gsi(paths: list[Path], city: str | None) -> list[list]:
+def convert_gsi(paths: list[Path], city: str | None, exclude: str | None = None) -> list[list]:
     shelters: list[list] = []
     seen: set[str] = set()
     for path in paths:
@@ -210,6 +216,7 @@ def convert_gsi(paths: list[Path], city: str | None) -> list[list]:
         col_addr = find_column(header, "住所")
         col_lat = find_column(header, "緯度")
         col_lng = find_column(header, "経度")
+        col_note = find_column(header, "備考", required=False)
         disaster_cols = []
         for keyword, bit in GSI_KEYWORDS:
             c = find_column(header, keyword, required=False)
@@ -224,9 +231,13 @@ def convert_gsi(paths: list[Path], city: str | None) -> list[list]:
             address = row[col_addr].strip()
             if city and city not in address:
                 continue
+            if exclude and address.startswith(exclude):
+                continue
             try:
                 lat = round(float(row[col_lat]), 6)
                 lng = round(float(row[col_lng]), 6)
+                if not (20 <= lat <= 46 and 122 <= lng <= 154):
+                    raise ValueError  # 日本の外（緯度と経度の入れちがいなど）
             except ValueError:
                 print(f"スキップ（緯度経度なし）: {path.name} {n}行目", file=sys.stderr)
                 continue
@@ -240,7 +251,9 @@ def convert_gsi(paths: list[Path], city: str | None) -> list[list]:
             if sid in seen:
                 continue
             seen.add(sid)
-            shelters.append([sid, row[col_name].strip(), address, lat, lng, mask])
+            note = row[col_note].strip() if col_note is not None else ""
+            shelters.append([sid, row[col_name].strip(), address, lat, lng, mask, 0, note] if note
+                            else [sid, row[col_name].strip(), address, lat, lng, mask])
     return shelters
 
 
@@ -251,6 +264,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="避難場所データ → Beacon用JSON")
     parser.add_argument("files", nargs="+", type=Path, help="神戸市のxlsx、または国土地理院のCSV")
     parser.add_argument("--city", help="（CSVのみ）住所に含まれる市区町村名で絞り込む（例：神戸市）")
+    parser.add_argument("--exclude", help="（CSVのみ）住所がこれで始まる避難所を外す（例：兵庫県神戸市）")
     parser.add_argument("--as-of", help="データの時点（例：2026-04）。画面に「2026年4月版」と出る")
     parser.add_argument("--out", type=Path, default=Path("assets/data/shelters.json"))
     args = parser.parse_args()
@@ -261,7 +275,7 @@ def main() -> None:
         shelters, notes = convert_kobe(args.files[0])
         source = "神戸市「緊急避難場所・避難所一覧」"
     else:
-        shelters, notes = convert_gsi(args.files, args.city), {}
+        shelters, notes = convert_gsi(args.files, args.city, args.exclude), {}
         source = "国土地理院 指定緊急避難場所データ"
     if not shelters:
         sys.exit("避難所が1件もありませんでした。--city の指定やファイルを確認してください。")
@@ -275,7 +289,12 @@ def main() -> None:
         "typeNotes": {str(bit): text for bit, text in notes.items()},
         "shelters": shelters,
     }
-    args.out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    if args.out.suffix == ".gz":
+        # 全国版は大きいので gzip で圧縮（時刻を入れず、同じ入力なら同じファイルになるように）
+        args.out.write_bytes(gzip.compress(text.encode("utf-8"), mtime=0))
+    else:
+        args.out.write_text(text, encoding="utf-8")
 
     print(f"{len(shelters)}件の避難所を書き出しました → {args.out}")
     for bit, name in enumerate(NAMES):

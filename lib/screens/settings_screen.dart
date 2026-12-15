@@ -17,7 +17,7 @@ import 'credits_screen.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  // 神戸市の9区（避難所データもこの9区）
+  // 神戸市の9区（道のデータがあるのは、この9区）
   static const _wards = [
     '東灘区',
     '灘区',
@@ -33,7 +33,8 @@ class SettingsScreen extends StatelessWidget {
   void _checkData(BuildContext context) {
     final status = ShelterRepository.usingSampleData
         ? '今は仮のデータで動いています。'
-        : '避難所データは${ShelterRepository.dataLabel ?? ''}です。';
+        : '避難所データは、神戸市が${ShelterRepository.dataLabel ?? ''}、'
+              '全国が${ShelterRepository.nationwideDataLabel ?? ''}です。';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('$status ネットからの更新は準備中です。')));
@@ -200,13 +201,25 @@ class SettingsScreen extends StatelessWidget {
             _InfoCard(
               label: '避難所',
               title: '${ShelterRepository.shelters.length}か所',
-              body: ShelterRepository.usingSampleData
-                  ? '仮データ（実在しません）'
-                  : '${ShelterRepository.source ?? ''}'
-                        '${ShelterRepository.dataLabel == null ? '' : '・${ShelterRepository.dataLabel}'}',
+              body: [
+                if (ShelterRepository.usingSampleData)
+                  '神戸市：仮データ（実在しません）'
+                else
+                  '神戸市：${ShelterRepository.source ?? ''}'
+                      '${ShelterRepository.dataLabel == null ? '' : '・${ShelterRepository.dataLabel}'}',
+                if (ShelterRepository.hasNationwide)
+                  'ほかの地域：${ShelterRepository.nationwideSource ?? ''}'
+                      '${ShelterRepository.nationwideDataLabel == null ? '' : '・${ShelterRepository.nationwideDataLabel}'}',
+              ].join('\n'),
             ),
             const SizedBox(height: 10),
-            _InfoCard(label: '保存エリア', title: '神戸市', body: _wards.join('・')),
+            _InfoCard(
+              label: '道のデータがある地域',
+              title: '神戸市',
+              body:
+                  '${_wards.join('・')}\n'
+                  'ほかの地域では、避難所の方角と距離で案内します（コンパスの案内）',
+            ),
             const SizedBox(height: 10),
             const _InfoCard(
               label: '道（ルート計算）',

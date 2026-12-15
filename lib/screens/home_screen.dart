@@ -43,6 +43,18 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _locate();
+    // 全国の避難所を読み終えたら、近くの避難所を出し直す
+    ShelterRepository.revision.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    ShelterRepository.revision.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _locate() async {
@@ -97,8 +109,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${_type.shortLabel}の避難所 ・ 神戸市 '
-                  '${ShelterRepository.shelters.length}か所 ・ オフラインOK',
+                  '${_type.shortLabel}の避難所 ・ 全国 '
+                  '${_thousands(ShelterRepository.shelters.length)}か所 ・ オフラインOK',
                   style: Mono.text(13, color: Mono.sub),
                 ),
                 const SizedBox(height: 16),
@@ -187,7 +199,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 10),
                 ],
-                if (ShelterRepository.typeNote(_type) case final note?) ...[
+                if (ShelterRepository.typeNoteFor(
+                      _type,
+                      matches.firstOrNull?.shelter,
+                    )
+                    case final note?) ...[
                   const SizedBox(height: 4),
                   MonoNote(note),
                 ],
@@ -365,3 +381,9 @@ class _EvacuateButton extends StatelessWidget {
     );
   }
 }
+
+/// 数を「115,982」の形にする
+String _thousands(int n) => n.toString().replaceAllMapped(
+  RegExp(r'\B(?=(\d{3})+(?!\d))'),
+  (_) => ',',
+);

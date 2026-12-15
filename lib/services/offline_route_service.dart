@@ -67,11 +67,11 @@ class OfflineRouteService implements RouteService {
     }
     final start = graph.nearestNode(from, maxMeters: maxSnapMeters);
     if (start == null) {
-      throw const RouteNotFoundException('近くに道のデータがありません（神戸市の外かもしれません）');
+      throw const NoRoadDataException('近くに道のデータがありません（道のデータは神戸市だけです）');
     }
     final goal = graph.nearestNode(end, maxMeters: maxSnapMeters);
     if (goal == null) {
-      throw const RouteNotFoundException('避難所の近くに道のデータがありません');
+      throw const NoRoadDataException('避難所の近くに道のデータがありません');
     }
 
     // 探すのは別の処理で（画面が止まらないように）。道の数字の並びだけを渡す

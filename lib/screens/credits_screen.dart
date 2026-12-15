@@ -38,9 +38,26 @@ class CreditsScreen extends StatelessWidget {
               label: '避難所',
               title: shelterSource,
               body:
-                  '神戸市のオープンデータを、アプリで使える形に変えて入れています'
+                  '神戸市の中の避難所。神戸市のオープンデータを、アプリで使える形に変えて入れています'
                   '（神戸市：「このデータは著作物ではありません。2次利用が可能です。」）。\n'
                   'city.kobe.lg.jp',
+            ),
+            const SizedBox(height: 10),
+            _Credit(
+              label: '避難所（神戸市の外）',
+              title:
+                  '出典：国土地理院「指定緊急避難場所データ」'
+                  '${ShelterRepository.nationwideDataLabel == null ? '' : '（${ShelterRepository.nationwideDataLabel}）'}',
+              body:
+                  '全国の指定緊急避難場所を、アプリで使える形に変えて入れています。\n'
+                  '・各市町村が登録したもので、最新でない場合や、載っていない避難場所があります。'
+                  '最新の情報は、その市町村に確かめてください。\n'
+                  '・「指定緊急避難場所」は、災害の危険から命を守るために、すぐに避難する場所です。'
+                  '洪水・地震・津波など災害の種類ごとに指定されているので、'
+                  'アプリでは選んだ災害に対応している場所だけを出します。'
+                  '（しばらく滞在する「指定避難所」とはちがいます）\n'
+                  '・データは随時更新されます。\n'
+                  'hinanmap.gsi.go.jp',
             ),
             const SizedBox(height: 10),
             const _Credit(

@@ -22,8 +22,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CreditsScreen), findsOneWidget);
 
+    expect(find.textContaining('国土地理院「指定緊急避難場所データ」'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('出典：国土地理院'), 200);
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
     expect(find.text('出典：国土地理院'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('SIL Open Font License'),
+      200,
+    );
     expect(find.textContaining('SIL Open Font License'), findsOneWidget);
     await tester.scrollUntilVisible(find.textContaining('目安です'), 200);
     expect(find.textContaining('目安です'), findsOneWidget);

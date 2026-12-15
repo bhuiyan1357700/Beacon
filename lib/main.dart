@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +22,8 @@ Future<void> main() async {
   LicenseRegistry.addLicense(_fontLicenses);
   // 避難所データ（オフラインでも使えるよう、アプリの中に入っている）を読み込む
   await ShelterRepository.load();
+  // 全国の避難所は大きいので、起動を待たせず後から読む（読み終えたら画面が描き直される）
+  unawaited(ShelterRepository.loadNationwide());
   // 地図の絵を端末に保存して、一度見た場所は電波が無くても出せるようにする
   await BeaconMap.setUpOfflineCache();
 
@@ -27,7 +31,9 @@ Future<void> main() async {
   Services.speech = TtsSpeechService();
   Services.alarm = DeviceAlarmService();
   Services.messages = const DeviceMessageService();
-  // 現在地：本物の GPS。使えない・神戸市の外ならデモ（三宮駅付近）
+  // 道のデータが無い地域のナビで、矢印を避難所の方へ向ける
+  Services.heading = const DeviceHeadingService();
+  // 現在地：本物の GPS。使えない・日本の外ならデモ（三宮駅付近）
   final location = AppLocationService(gps: const GpsLocationService());
   Services.location = location;
   // 文字の大きさ・デモモードなど、前に選んだ設定に戻す（変えたら、そのたびに覚える）

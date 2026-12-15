@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
+import '../models/shelter.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
 import '../mono/mono_theme.dart';
@@ -18,6 +21,9 @@ import 'arrival_screen.dart';
 /// 3. 案内の文を読み上げる（Services.speech）。「消音」で止められる
 /// 4. ルートから外れたら、今いる場所からルートを作り直す
 /// 5. 着いたら到着画面へ
+///
+/// 道のデータが無い地域（今は神戸市の外）では、ルートの代わりに
+/// 避難所の方角を指す矢印と、まっすぐの距離で案内する（コンパスの案内）。
 class NavigationScreen extends StatefulWidget {
   const NavigationScreen({
     super.key,
@@ -44,6 +50,12 @@ class _NavigationScreenState extends State<NavigationScreen> {
   bool _arrived = false;
   bool _showMap = false;
 
+  /// コンパスの案内（道のデータが無い地域）。null ならふつうのルート案内
+  CompassGuidance? _compass;
+  CompassUpdate? _compassUpdate;
+  double? _heading;
+  StreamSubscription<double?>? _headings;
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +65,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   @override
   void dispose() {
     _positions?.cancel();
+    _headings?.cancel();
     _stopDemoWalk();
     Services.speech.stop();
     super.dispose();
@@ -66,6 +79,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
       _startDemoWalk();
     } on LocationUnavailableException {
       _fail('現在地がわかりません。位置情報をオンにしてください');
+    } on NoRoadDataException {
+      _startCompass();
     } on RouteNotFoundException catch (e) {
       _fail('ルートが見つかりません（${e.message}）');
     }
@@ -85,21 +100,52 @@ class _NavigationScreenState extends State<NavigationScreen> {
     });
   }
 
+  /// 道のデータが無い → 方角と距離で案内する
+  Future<void> _startCompass() async {
+    if (!mounted) return;
+    setState(() => _compass = CompassGuidance(widget.match.shelter.location));
+    _headings = Services.heading.headings().listen((h) {
+      if (mounted && h != null) setState(() => _heading = h);
+    });
+    try {
+      _onPosition(await Services.location.currentPosition());
+      _positions = Services.location.watchPosition().listen(_onPosition);
+    } on LocationUnavailableException {
+      _fail('現在地がわかりません。位置情報をオンにしてください');
+    }
+  }
+
+  void _onCompassPosition(CompassGuidance compass, GeoPoint position) {
+    final update = compass.update(position);
+    setState(() => _compassUpdate = update);
+    _say(update.announcement);
+    if (update.hasArrived && !_arrived) {
+      _arrived = true;
+      Future<void>.delayed(const Duration(seconds: 2), _openArrival);
+    }
+  }
+
+  void _say(String? text) {
+    if (text == null) return;
+    _lastAnnouncement = text;
+    if (!_muted) Services.speech.speak(text);
+  }
+
   void _fail(String message) {
     if (mounted) setState(() => _error = message);
   }
 
   void _onPosition(GeoPoint position) {
+    if (_compass case final compass?) {
+      if (!_arrived) _onCompassPosition(compass, position);
+      return;
+    }
     final session = _session;
     if (session == null || _arrived) return;
     final update = session.update(position);
     setState(() => _update = update);
 
-    final text = update.announcement;
-    if (text != null) {
-      _lastAnnouncement = text;
-      if (!_muted) Services.speech.speak(text);
-    }
+    _say(update.announcement);
 
     if (update.hasArrived) {
       _arrived = true;
@@ -164,6 +210,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_compass != null) return _buildCompass(context);
     final plan = _plan;
     final update = _update;
     final remaining =
@@ -327,40 +374,192 @@ class _NavigationScreenState extends State<NavigationScreen> {
                           ],
                         ),
                 ),
-                SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        MonoRoundButton(
-                          icon: _muted ? Icons.volume_off : Icons.volume_up,
-                          label: _muted ? '音を出す' : '消音',
-                          caption: _muted ? '音声案内 OFF' : '音声案内 ON',
-                          onTap: _toggleMute,
-                        ),
-                        const SizedBox(width: 8),
-                        MonoRoundButton(
-                          icon: Icons.close,
-                          label: '案内を終了',
-                          caption: '終了',
-                          dark: true,
-                          size: 64,
-                          onTap: () => Navigator.of(context).pop(),
-                        ),
-                        const SizedBox(width: 8),
-                        MonoRoundButton(
-                          icon: _showMap ? Icons.notes : Icons.public,
-                          label: _showMap ? '案内' : '地図',
-                          caption: _showMap ? '案内を見る' : '地図を見る',
-                          onTap: () => setState(() => _showMap = !_showMap),
-                        ),
-                      ],
-                    ),
+                _bottomButtons(context),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 下のボタン（消音・案内を終了・地図）
+  Widget _bottomButtons(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          MonoRoundButton(
+            icon: _muted ? Icons.volume_off : Icons.volume_up,
+            label: _muted ? '音を出す' : '消音',
+            caption: _muted ? '音声案内 OFF' : '音声案内 ON',
+            onTap: _toggleMute,
+          ),
+          const SizedBox(width: 8),
+          MonoRoundButton(
+            icon: Icons.close,
+            label: '案内を終了',
+            caption: '終了',
+            dark: true,
+            size: 64,
+            onTap: () => Navigator.of(context).pop(),
+          ),
+          const SizedBox(width: 8),
+          MonoRoundButton(
+            icon: _showMap ? Icons.notes : Icons.public,
+            label: _showMap ? '案内' : '地図',
+            caption: _showMap ? '案内を見る' : '地図を見る',
+            onTap: () => setState(() => _showMap = !_showMap),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  /// コンパスの案内の画面：避難所の方を指す大きな矢印と、まっすぐの距離
+  Widget _buildCompass(BuildContext context) {
+    final update = _compassUpdate;
+    final shelter = widget.match.shelter;
+    final meters = update?.distanceMeters ?? widget.match.distanceMeters;
+    final heading = _heading;
+    // 矢印の向き：スマートフォンの向きが分かれば、それに合わせて回す。分からなければ北が上
+    final turn = update == null ? 0.0 : update.bearing - (heading ?? 0);
+    final message =
+        _error ??
+        (update == null
+            ? '現在地を確かめています…'
+            : update.hasArrived
+            ? '到着しました'
+            : null);
+    final map = BeaconMap(
+      position: update?.position,
+      pins: [shelter.location],
+      routeColor: Mono.red,
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Theme(
+        data: Mono.emergencyTheme,
+        child: Scaffold(
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Mono.side,
+                    12,
+                    Mono.side,
+                    0,
+                  ),
+                  child: Row(
+                    children: [
+                      const MonoRoundButton(
+                        icon: Icons.explore_outlined,
+                        label: 'コンパス',
+                        dark: true,
+                      ),
+                      const Spacer(),
+                      MonoToggle(
+                        labels: const ['案内', '地図'],
+                        selected: _showMap ? 1 : 0,
+                        onChanged: (i) => setState(() => _showMap = i == 1),
+                      ),
+                    ],
                   ),
                 ),
+                Expanded(
+                  child: _showMap
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            Mono.side,
+                            16,
+                            Mono.side,
+                            0,
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(Mono.radius),
+                            child: map,
+                          ),
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.fromLTRB(
+                            Mono.side,
+                            8,
+                            Mono.side,
+                            16,
+                          ),
+                          children: [
+                            if (message != null)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 24,
+                                ),
+                                child: Text(
+                                  message,
+                                  style: Mono.text(
+                                    44,
+                                    weight: 500,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              )
+                            else if (update != null)
+                              _CompassBlock(
+                                turnDegrees: turn,
+                                meters: meters,
+                                direction: update.directionName,
+                                northUp: heading == null,
+                              ),
+                            const SizedBox(height: 8),
+                            _RemainingBlock(
+                              remainingMeters: meters,
+                              straight: true,
+                            ),
+                            const SizedBox(height: 20),
+                            Text(
+                              shelter.name,
+                              style: Mono.text(46, weight: 500, height: 1.08),
+                            ),
+                            const SizedBox(height: 16),
+                            if (_lastAnnouncement case final a?) ...[
+                              MonoNote(a, icon: Icons.volume_up_outlined),
+                              const SizedBox(height: 8),
+                            ],
+                            const MonoNote(
+                              'この地域は道のデータが無いため、まっすぐの方角と距離だけを案内しています。'
+                              '川・線路・海などで まっすぐ進めないことがあります。'
+                              '案内板や、周りの人の指示も確かめてください。',
+                              icon: Icons.warning_amber_rounded,
+                            ),
+                            if (_shelterCaution case final c?) ...[
+                              const SizedBox(height: 8),
+                              MonoNote(c, icon: Icons.warning_amber_rounded),
+                            ],
+                            if (shelter.source == ShelterSource.gsi) ...[
+                              const SizedBox(height: 8),
+                              const MonoNote(gsiShelterNotice),
+                            ],
+                            const SizedBox(height: 20),
+                            GestureDetector(
+                              onTap: () => setState(() => _showMap = true),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  Mono.radius,
+                                ),
+                                child: SizedBox(
+                                  height: 260,
+                                  child: IgnorePointer(child: map),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+                _bottomButtons(context),
               ],
             ),
           ),
@@ -445,11 +644,87 @@ class _TurnBlock extends StatelessWidget {
   }
 }
 
+/// 避難所の方を指す大きな矢印と、まっすぐの距離
+class _CompassBlock extends StatelessWidget {
+  const _CompassBlock({
+    required this.turnDegrees,
+    required this.meters,
+    required this.direction,
+    required this.northUp,
+  });
+
+  /// 矢印を回す角度（上から時計回り）
+  final double turnDegrees;
+  final double meters;
+
+  /// 方角の名前（例：北東）
+  final String direction;
+
+  /// スマートフォンの向きが分からず、北を上にして出しているか
+  final bool northUp;
+
+  @override
+  Widget build(BuildContext context) {
+    final number = meters >= 1000
+        ? (meters / 1000).toStringAsFixed(1)
+        : '${((meters / 10).round() * 10).clamp(10, 990)}';
+    final unit = meters >= 1000 ? 'km' : 'm';
+    return Semantics(
+      label: '避難所は$directionの方向、まっすぐ$number$unit',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          Transform.rotate(
+            angle: turnDegrees * math.pi / 180,
+            child: Icon(Icons.navigation, size: 140, color: Mono.red),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: number,
+                          style: Mono.text(96, weight: 600, height: 0.95),
+                        ),
+                        TextSpan(
+                          text: ' $unit',
+                          style: Mono.text(24, weight: 500),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text('$directionの方向', style: Mono.text(30, weight: 600)),
+                if (northUp)
+                  Text(
+                    '北が上（コンパスが使えません）',
+                    style: Mono.text(14, color: _c.faint),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 残りの距離・時間・到着予定（参考：日の出・日の入りの小さな2行）
 class _RemainingBlock extends StatelessWidget {
-  const _RemainingBlock({required this.remainingMeters});
+  const _RemainingBlock({required this.remainingMeters, this.straight = false});
 
   final double remainingMeters;
+
+  /// まっすぐの距離（コンパスの案内）か。実際に歩く距離はもっと長い
+  final bool straight;
 
   @override
   Widget build(BuildContext context) {
@@ -470,13 +745,17 @@ class _RemainingBlock extends StatelessWidget {
             Icon(Icons.directions_walk, size: 18, color: _c.ink),
             const SizedBox(width: 6),
             Text(
-              '残り ${formatDistance(remainingMeters)}',
+              straight
+                  ? 'まっすぐ ${formatDistance(remainingMeters)}'
+                  : '残り ${formatDistance(remainingMeters)}',
               style: Mono.text(16, weight: 500),
             ),
           ],
         ),
         Text(
-          '徒歩${formatDuration(time)} ・ 到着予定 $etaText',
+          straight
+              ? '歩く距離は、これより長くなります'
+              : '徒歩${formatDuration(time)} ・ 到着予定 $etaText',
           style: Mono.text(16, color: _c.sub),
         ),
       ],

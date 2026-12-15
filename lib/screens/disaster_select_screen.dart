@@ -5,16 +5,56 @@ import '../models/disaster_type.dart';
 import '../mono/mono_nav.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
+import '../services/services.dart';
+import '../services/shelter_finder.dart';
 import 'emergency_screen.dart';
 
 /// 災害を選ぶ（Beacon Mono）。参考：World Time の一覧。
 ///
-/// 1行に1つの災害：左に「まずやること」と名前、右に対応する避難所の数を大きく。
+/// 1行に1つの災害：左に「まずやること」と名前、右に近く（5km以内）の対応する避難所の数を大きく。
 /// 体験（練習）のときは、上に黒い札「体験モード」。
-class DisasterSelectScreen extends StatelessWidget {
+class DisasterSelectScreen extends StatefulWidget {
   const DisasterSelectScreen({super.key, this.practice = true});
 
   final bool practice;
+
+  @override
+  State<DisasterSelectScreen> createState() => _DisasterSelectScreenState();
+}
+
+class _DisasterSelectScreenState extends State<DisasterSelectScreen> {
+  bool get practice => widget.practice;
+
+  /// 数える範囲（メートル）
+  static const _nearMeters = 5000.0;
+
+  GeoPoint? _here;
+
+  @override
+  void initState() {
+    super.initState();
+    _locate();
+    ShelterRepository.revision.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    ShelterRepository.revision.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _locate() async {
+    try {
+      final here = await Services.location.currentPosition();
+      if (mounted) setState(() => _here = here);
+    } on LocationUnavailableException {
+      // 位置が分からないときは、数を「―」にする
+    }
+  }
 
   static String _hint(DisasterType type) => switch (type) {
     DisasterType.earthquake => '身を守ってから避難',
@@ -24,11 +64,16 @@ class DisasterSelectScreen extends StatelessWidget {
     DisasterType.stormSurge => '海岸から離れ、高い所へ',
     DisasterType.fire => '風上の広い場所へ',
     DisasterType.inlandFlood => '低い土地や地下から離れる',
-    DisasterType.volcano => '神戸市の指定なし',
+    DisasterType.volcano => '火口から離れ、頑丈な建物へ',
   };
 
-  static int _count(DisasterType type) =>
-      ShelterRepository.shelters.where((s) => s.supports(type)).length;
+  /// 近く（5km以内）の、[type] に対応している避難所の数。位置が分からなければ null
+  int? _count(DisasterType type) {
+    final here = _here;
+    if (here == null) return null;
+    return ShelterFinder(ShelterRepository.shelters)
+        .countWithin(type, here.latitude, here.longitude, _nearMeters);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +115,8 @@ class DisasterSelectScreen extends StatelessWidget {
         MonoTitle(practice ? '体験' : '災害を選ぶ'),
         const SizedBox(height: 6),
         Text(
-          practice ? '練習したい災害を選ぶと、警報が出たときの画面になります' : 'いま起きている災害を選んでください',
+          '${practice ? '練習したい災害を選ぶと、警報が出たときの画面になります' : 'いま起きている災害を選んでください'}'
+          '\n数字は、いる場所から5km以内の避難所の数です',
           style: Mono.text(13, color: Mono.sub),
         ),
         const SizedBox(height: 20),
@@ -108,7 +154,9 @@ class _DisasterRow extends StatelessWidget {
   });
 
   final DisasterType type;
-  final int count;
+
+  /// 近くの避難所の数。位置が分からなければ null（「―」と出す）
+  final int? count;
   final String hint;
   final VoidCallback? onTap;
 
@@ -153,7 +201,7 @@ class _DisasterRow extends StatelessWidget {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: '$count',
+                        text: count == null ? '―' : '$count',
                         style: Mono.text(34, weight: 500, height: 1),
                       ),
                       TextSpan(

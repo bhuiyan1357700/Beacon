@@ -31,6 +31,17 @@ class _MapScreenState extends State<MapScreen> {
   void initState() {
     super.initState();
     _locate();
+    ShelterRepository.revision.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    ShelterRepository.revision.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _locate() async {

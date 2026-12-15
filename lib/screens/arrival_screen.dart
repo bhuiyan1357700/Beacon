@@ -20,7 +20,8 @@ class ArrivalScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final supported = [
       for (final type in DisasterType.displayOrder)
-        if (shelter.supports(type) && ShelterRepository.typeNote(type) == null)
+        if (shelter.supports(type) &&
+            ShelterRepository.typeNoteFor(type, shelter) == null)
           type.shortLabel,
     ].join('・');
     final type = disasterType;

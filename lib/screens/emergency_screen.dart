@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../data/shelter_repository.dart';
 import '../models/disaster_type.dart';
+import '../models/shelter.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
 import '../services/services.dart';
@@ -52,6 +53,8 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     } on LocationUnavailableException {
       here = demoLocation;
     }
+    // 起動してすぐだと、全国の避難所をまだ読んでいることがある（1秒ほど）
+    await ShelterRepository.nationwideReady;
     final matches = ShelterFinder(ShelterRepository.shelters)
         .nearestFor(_type, here.latitude, here.longitude, limit: 3);
     if (!mounted) return;
@@ -104,7 +107,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   Widget build(BuildContext context) {
     final primary = _matches.isEmpty ? null : _matches.first;
     final route = _route;
-    final typeNote = ShelterRepository.typeNote(_type);
+    final typeNote = ShelterRepository.typeNoteFor(_type, primary?.shelter);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Theme(
@@ -255,6 +258,10 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                 if (typeNote != null) ...[
                   const SizedBox(height: 14),
                   MonoNote(typeNote),
+                ],
+                if (primary?.shelter.source == ShelterSource.gsi) ...[
+                  const SizedBox(height: 14),
+                  const MonoNote(gsiShelterNotice),
                 ],
                 if (_matches.length > 1) ...[
                   const SizedBox(height: 28),

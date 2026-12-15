@@ -13,6 +13,16 @@ class RouteNotFoundException implements Exception {
   String toString() => 'RouteNotFoundException: $message';
 }
 
+/// 出発地か避難所の近くに、道のデータが無い（今は神戸市の外）。
+///
+/// このときナビは、避難所の方角と直線の距離で案内する（コンパスの案内）。
+class NoRoadDataException extends RouteNotFoundException {
+  const NoRoadDataException(super.message);
+
+  @override
+  String toString() => 'NoRoadDataException: $message';
+}
+
 /// 避難所までの歩くルートの計算（オフライン）。
 ///
 /// 画面は `Services.routes` からこれを使う。
@@ -23,6 +33,7 @@ abstract interface class RouteService {
   ///
   /// [disasterType] によって避ける場所が変わる（例：津波なら浸水想定区域を避ける）。
   /// 見つからないときは [RouteNotFoundException]。
+  /// 道のデータがある範囲の外なら、その一種の [NoRoadDataException]。
   Future<RoutePlan> planRoute({
     required GeoPoint from,
     required Shelter to,
