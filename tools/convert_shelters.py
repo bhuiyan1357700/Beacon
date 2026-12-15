@@ -260,6 +260,26 @@ def convert_gsi(paths: list[Path], city: str | None, exclude: str | None = None)
 # ---------------------------------------------------------------------------
 
 
+def write_output(shelters: list[list], notes: dict[int, str], source: str,
+                 as_of: str | None, out: Path) -> None:
+    """アプリが読む形（JSON。.gz なら gzip で圧縮）で書き出す。"""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    data = {
+        "version": 2,
+        "source": source,
+        "dataAsOf": as_of,
+        "generated": date.today().isoformat(),
+        "typeNotes": {str(bit): text for bit, text in notes.items()},
+        "shelters": shelters,
+    }
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    if out.suffix == ".gz":
+        # 全国版は大きいので gzip で圧縮（時刻を入れず、同じ入力なら同じファイルになるように）
+        out.write_bytes(gzip.compress(text.encode("utf-8"), mtime=0))
+    else:
+        out.write_text(text, encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="避難場所データ → Beacon用JSON")
     parser.add_argument("files", nargs="+", type=Path, help="神戸市のxlsx、または国土地理院のCSV")
@@ -280,21 +300,7 @@ def main() -> None:
     if not shelters:
         sys.exit("避難所が1件もありませんでした。--city の指定やファイルを確認してください。")
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    data = {
-        "version": 2,
-        "source": source,
-        "dataAsOf": args.as_of,
-        "generated": date.today().isoformat(),
-        "typeNotes": {str(bit): text for bit, text in notes.items()},
-        "shelters": shelters,
-    }
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    if args.out.suffix == ".gz":
-        # 全国版は大きいので gzip で圧縮（時刻を入れず、同じ入力なら同じファイルになるように）
-        args.out.write_bytes(gzip.compress(text.encode("utf-8"), mtime=0))
-    else:
-        args.out.write_text(text, encoding="utf-8")
+    write_output(shelters, notes, source, args.as_of, args.out)
 
     print(f"{len(shelters)}件の避難所を書き出しました → {args.out}")
     for bit, name in enumerate(NAMES):

@@ -304,7 +304,7 @@ void main() {
       );
       await tester.tap(find.text('最新のデータを確認'));
       await tester.pump();
-      expect(find.textContaining('ネットからの更新は準備中です'), findsOneWidget);
+      expect(find.textContaining('データの更新は使えません'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.textContaining('テレビ・ラジオ'),
         200,

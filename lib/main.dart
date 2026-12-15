@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'data/app_settings.dart';
 import 'data/browser_settings_storage.dart';
@@ -15,6 +18,7 @@ import 'screens/home_screen.dart';
 import 'screens/startup_screen.dart';
 import 'services/personal_advice.dart';
 import 'services/services.dart';
+import 'services/shelter_updater.dart';
 import 'mono/mono_theme.dart';
 import 'theme/app_theme.dart';
 import 'widgets/beacon_map.dart';
@@ -24,9 +28,19 @@ Future<void> main() async {
   // アプリに入れているフォントのライセンスを「使っているソフトのライセンス」に出す
   LicenseRegistry.addLicense(_fontLicenses);
   // 避難所データ（オフラインでも使えるよう、アプリの中に入っている）を読み込む
+  // 前にダウンロードした最新の避難所データがあれば、そちらを使う
+  final dataDir = await _shelterDataDirectory();
+  ShelterRepository.downloads = dataDir;
   await ShelterRepository.load();
   // 全国の避難所は大きいので、起動を待たせず後から読む（読み終えたら画面が描き直される）
   unawaited(ShelterRepository.loadNationwide());
+  // 読み終えたら、新しい避難所データがあるか確かめる（1日1回まで。電波が無ければ何もしない）
+  if (dataDir != null) {
+    final updater = ShelterDataUpdater.instance = ShelterDataUpdater(
+      directory: dataDir,
+    );
+    unawaited(ShelterRepository.nationwideReady.then((_) => updater.check()));
+  }
   // 地図の絵を端末に保存して、一度見た場所は電波が無くても出せるようにする
   await BeaconMap.setUpOfflineCache();
 
@@ -65,6 +79,17 @@ Future<void> main() async {
   final firstLaunch = await FirstLaunch.isFirstLaunch();
 
   runApp(BeaconApp(showStartup: firstLaunch));
+}
+
+/// ダウンロードした避難所データを置くフォルダ（Web 版・取れないときは null）
+Future<Directory?> _shelterDataDirectory() async {
+  if (kIsWeb) return null;
+  try {
+    final dir = await getApplicationSupportDirectory();
+    return Directory(p.join(dir.path, 'shelter_data'));
+  } on Object {
+    return null;
+  }
 }
 
 Stream<LicenseEntry> _fontLicenses() async* {

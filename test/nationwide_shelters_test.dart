@@ -22,7 +22,7 @@ void main() {
   setUpAll(() {
     final gz = File(ShelterRepository.nationwideAssetPath).readAsBytesSync();
     final watch = Stopwatch()..start();
-    final (list, source, asOf) = ShelterRepository.parseNationwide(gz);
+    final (list, source, asOf, _) = ShelterRepository.parseNationwide(gz);
     // ignore: avoid_print
     print('全国 ${list.length}か所を ${watch.elapsedMilliseconds}ms で読みました');
     japan = list;

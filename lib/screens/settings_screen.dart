@@ -8,6 +8,7 @@ import '../mono/mono_nav.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
 import '../services/services.dart';
+import '../services/shelter_updater.dart';
 import 'credits_screen.dart';
 import 'places_screen.dart';
 import 'prep_screen.dart';
@@ -35,16 +36,6 @@ class SettingsScreen extends StatelessWidget {
     '垂水区',
     '西区',
   ];
-
-  void _checkData(BuildContext context) {
-    final status = ShelterRepository.usingSampleData
-        ? '今は仮のデータで動いています。'
-        : '避難所データは、神戸市が${ShelterRepository.dataLabel ?? ''}、'
-              '全国が${ShelterRepository.nationwideDataLabel ?? ''}です。';
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$status ネットからの更新は準備中です。')));
-  }
 
   Future<void> _pickLanguage(BuildContext context) async {
     final settings = AppSettings.instance;
@@ -248,19 +239,7 @@ class SettingsScreen extends StatelessWidget {
               body: '淡色地図を白黒で表示。一度見た場所は、電波が無くても表示できます',
             ),
             const SizedBox(height: 10),
-            MonoCard(
-              onTap: () => _checkData(context),
-              child: Row(
-                children: [
-                  const Icon(Icons.sync_rounded, color: Mono.ink),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text('最新のデータを確認', style: Mono.text(18, weight: 500)),
-                  ),
-                  const Icon(Icons.chevron_right_rounded, color: Mono.ink),
-                ],
-              ),
-            ),
+            const _UpdateCard(),
             const SizedBox(height: 28),
             const _SectionLabel('あなたについて'),
             ListenableBuilder(
@@ -353,6 +332,74 @@ class _InfoCard extends StatelessWidget {
           Text(title, style: Mono.text(24, weight: 500)),
           const SizedBox(height: 6),
           Text(body, style: Mono.text(13, color: Mono.sub, height: 1.5)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 「最新のデータを確認」：押すと、新しい避難所データがあるか確かめて入れかえる
+class _UpdateCard extends StatefulWidget {
+  const _UpdateCard();
+
+  @override
+  State<_UpdateCard> createState() => _UpdateCardState();
+}
+
+class _UpdateCardState extends State<_UpdateCard> {
+  bool _busy = false;
+
+  Future<void> _check() async {
+    final updater = ShelterDataUpdater.instance;
+    final messenger = ScaffoldMessenger.of(context);
+    if (updater == null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('この端末では、データの更新は使えません。')));
+      return;
+    }
+    setState(() => _busy = true);
+    final result = await updater.check(force: true);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(result.message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final last = ShelterDataUpdater.instance?.lastChecked;
+    return MonoCard(
+      onTap: _busy ? null : _check,
+      child: Row(
+        children: [
+          _busy
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                )
+              : const Icon(Icons.sync_rounded, color: Mono.ink),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _busy ? '確認しています…' : '最新のデータを確認',
+                  style: Mono.text(18, weight: 500),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '避難所の情報は変わることがあるので、ネットにつながるとき'
+                  '（1日1回まで）に、新しいデータがあるか確かめます。'
+                  '${last == null ? '' : '\n最後に確認：${last.month}月${last.day}日 ${last.hour}:${last.minute.toString().padLeft(2, '0')}'}',
+                  style: Mono.text(13, color: Mono.sub, height: 1.5),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

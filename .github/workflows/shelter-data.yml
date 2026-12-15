@@ -1,0 +1,60 @@
+# 避難所データを毎週作り直して、変わっていればアプリに届ける（GitHub Releases の「shelter-data」）。
+#
+# - 毎週月曜の朝（日本時間 3:00）と、Actions の画面で「Run workflow」を押したときに動く
+# - 神戸市・国土地理院の最新のデータから tools/update_shelter_data.py で作る
+# - 中身が前回と同じなら、何も公開しない
+# - アプリは起動したとき（1日1回まで）に manifest.json を見て、新しければダウンロードする
+#   https://github.com/bhuiyan1357700/Beacon/releases/download/shelter-data/manifest.json
+#
+# どちらも公開されているオープンデータを加工したもので、個人の情報は入っていない。
+# 毎週の自動の動きは、main に入ってから始まる（schedule は main のファイルで動く）。
+name: Shelter data
+
+on:
+  schedule:
+    - cron: '0 18 * * 0' # 日曜 18:00 UTC ＝ 月曜 3:00 日本時間
+  workflow_dispatch:
+
+permissions:
+  contents: write # リリースにファイルを置くため
+
+concurrency:
+  group: shelter-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: shelter-data
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # 前回公開した manifest（はじめてなら無い）
+      - name: Get the previous manifest
+        run: |
+          gh release download "$TAG" --pattern manifest.json --dir previous || echo "はじめての公開"
+
+      - name: Build the latest shelter data
+        id: build
+        run: |
+          args=()
+          if [ -f previous/manifest.json ]; then args=(--previous previous/manifest.json); fi
+          python tools/update_shelter_data.py dist "${args[@]}"
+
+      - name: Publish (only when something changed)
+        if: steps.build.outputs.changed == 'true'
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "避難所データ（アプリが自動でダウンロード）" \
+              --notes "Beacon アプリが起動時に確認する避難所データ。GitHub Actions（Shelter data）が毎週作り直す。手で消さないこと。" \
+              --latest=false
+          fi
+          # manifest を最後に置く（アプリが、まだ置かれていないファイルを見に行かないように）
+          gh release upload "$TAG" dist/shelters.json dist/shelters_japan.json.gz --clobber
+          gh release upload "$TAG" dist/manifest.json --clobber

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show gzip;
+import 'dart:io' show Directory, File, gzip;
 
 import 'package:archive/archive.dart' show GZipDecoder;
 import 'package:flutter/foundation.dart';
@@ -29,12 +29,25 @@ const gsiShelterNotice =
 /// （[loadNationwide]。読み終わったら [revision] が変わる）。
 /// 神戸市のファイルが無いときは、仮データ（sample_shelters.dart）を使う。
 ///
+/// データの更新（ShelterDataUpdater）でダウンロードした新しいファイルが [downloads] にあれば、
+/// アプリの中のファイルと比べて、作った日（generated）が新しい方を使う。
+///
 /// 担当：バックエンド
 class ShelterRepository {
   ShelterRepository._();
 
   static const assetPath = 'assets/data/shelters.json';
   static const nationwideAssetPath = 'assets/data/shelters_japan.json.gz';
+
+  /// ダウンロードした最新のデータを置くフォルダ（main.dart で決める。Web 版は null）
+  static Directory? downloads;
+
+  /// ダウンロードしたファイルの名前（アプリの中のファイルと同じ名前）
+  static const localFileName = 'shelters.json';
+  static const nationwideFileName = 'shelters_japan.json.gz';
+
+  static String? _generated;
+  static String? _nationwideGenerated;
 
   static List<Shelter> _shelters = sampleShelters;
   static List<Shelter> _local = sampleShelters;
@@ -64,6 +77,12 @@ class ShelterRepository {
 
   /// 全国の分のデータの時点（「2026年12月版」）
   static String? get nationwideDataLabel => _label(_nationwideAsOf);
+
+  /// 神戸市の分を作った日（"2026-11-25"）。データの更新で、新しいかを比べるのに使う
+  static String? get generated => _generated;
+
+  /// 全国の分を作った日
+  static String? get nationwideGenerated => _nationwideGenerated;
 
   /// 全国の分を読み終えるのを待つ（読んでいなければ、すぐ終わる）
   static Future<void> get nationwideReady =>
@@ -98,7 +117,18 @@ class ShelterRepository {
   /// アプリ起動時に1回呼ぶ。失敗しても仮データのまま動く。
   static Future<void> load({AssetBundle? bundle}) async {
     try {
-      final text = await (bundle ?? rootBundle).loadString(assetPath);
+      var text = await (bundle ?? rootBundle).loadString(assetPath);
+      // ダウンロードした方が新しければ、そちらを使う
+      final downloaded = await _readDownloaded(localFileName);
+      if (downloaded != null) {
+        final disk = utf8.decode(downloaded, allowMalformed: true);
+        if (_newer(
+          peekGenerated(utf8.encode(disk)),
+          peekGenerated(utf8.encode(text)),
+        )) {
+          text = disk;
+        }
+      }
       final data = jsonDecode(text) as Map<String, dynamic>;
       final list = _sheltersFrom(data, ShelterSource.kobe);
       if (list.isEmpty) return;
@@ -107,6 +137,7 @@ class ShelterRepository {
       _usingSampleData = false;
       _source = data['source'] as String?;
       _dataAsOf = data['dataAsOf'] as String?;
+      _generated = data['generated'] as String?;
       _typeNotes = {
         for (final MapEntry(:key, :value)
             in ((data['typeNotes'] as Map<String, dynamic>?) ?? {}).entries)
@@ -118,21 +149,32 @@ class ShelterRepository {
   }
 
   /// 全国の避難所（国土地理院）を読み込む。起動後に、待たずに呼ぶ。
-  /// 失敗しても神戸市のデータだけで動く。何回呼んでも読むのは1回。
-  static Future<void> loadNationwide({AssetBundle? bundle}) {
-    if (_nationwideLoading case final loading?) return loading.future;
+  /// 失敗しても神戸市のデータだけで動く。何回呼んでも読むのは1回
+  /// （[reload] なら読み直す。データを更新したとき）。
+  static Future<void> loadNationwide({
+    AssetBundle? bundle,
+    bool reload = false,
+  }) {
+    if (!reload) {
+      if (_nationwideLoading case final loading?) return loading.future;
+    }
     final loading = _nationwideLoading = Completer<void>();
     () async {
       try {
         final data = await (bundle ?? rootBundle).load(nationwideAssetPath);
-        final bytes = data.buffer.asUint8List(
+        final bundled = data.buffer.asUint8List(
           data.offsetInBytes,
           data.lengthInBytes,
         );
-        final (list, source, asOf) = await _parseInBackground(bytes);
+        final downloaded = await _readDownloaded(nationwideFileName);
+        final (list, source, asOf, generated) = await _parseInBackground(
+          bundled,
+          downloaded,
+        );
         _nationwide = list;
         _nationwideSource = source;
         _nationwideAsOf = asOf;
+        _nationwideGenerated = generated;
         _shelters = [..._local, ...list];
         revision.value++;
       } catch (e) {
@@ -148,20 +190,67 @@ class ShelterRepository {
   ///
   /// 別の関数にしているのは、別の処理に渡す関数が [bytes] 以外を持たないようにするため。
   /// loadNationwide の中で書くと、送れない Completer まで一緒に送ろうとして失敗する。
-  static Future<(List<Shelter>, String?, String?)> _parseInBackground(
-    Uint8List bytes,
-  ) => runInBackground(() => parseNationwide(bytes));
+  static Future<NationwideData> _parseInBackground(
+    Uint8List bundled,
+    Uint8List? downloaded,
+  ) => runInBackground(() {
+    // ダウンロードした方が新しく、読めれば、そちらを使う
+    if (downloaded != null) {
+      try {
+        final disk = _gunzip(downloaded);
+        if (_newer(peekGenerated(disk), peekGenerated(_gunzip(bundled)))) {
+          return _nationwideFrom(disk);
+        }
+      } on Object {
+        // こわれていれば、アプリの中の方を使う
+      }
+    }
+    return parseNationwide(bundled);
+  });
 
   /// 全国版のファイル（gzip で圧縮した JSON）の中身を読む
-  static (List<Shelter>, String?, String?) parseNationwide(Uint8List gz) {
-    // ブラウザ（Web 版）には dart:io の gzip が無いので、Dart だけで書かれた方を使う
-    final raw = kIsWeb ? GZipDecoder().decodeBytes(gz) : gzip.decode(gz);
+  static NationwideData parseNationwide(Uint8List gz) =>
+      _nationwideFrom(_gunzip(gz));
+
+  static NationwideData _nationwideFrom(List<int> raw) {
     final data = jsonDecode(utf8.decode(raw)) as Map<String, dynamic>;
     return (
       _sheltersFrom(data, ShelterSource.gsi),
       data['source'] as String?,
       data['dataAsOf'] as String?,
+      data['generated'] as String?,
     );
+  }
+
+  // ブラウザ（Web 版）には dart:io の gzip が無いので、Dart だけで書かれた方を使う
+  static List<int> _gunzip(List<int> gz) =>
+      kIsWeb ? GZipDecoder().decodeBytes(gz) : gzip.decode(gz);
+
+  /// JSON の始めの方から、作った日（"generated":"2026-12-15"）だけを読む（全部は読まない）
+  static String? peekGenerated(List<int> json) {
+    final head = utf8.decode(
+      json.length > 1000 ? json.sublist(0, 1000) : json,
+      allowMalformed: true,
+    );
+    return RegExp(r'"generated"\s*:\s*"(\d{4}-\d{2}-\d{2})"')
+        .firstMatch(head)
+        ?.group(1);
+  }
+
+  /// [a] の日付が [b] より新しいか（分からなければ false）
+  static bool _newer(String? a, String? b) =>
+      a != null && (b == null || a.compareTo(b) > 0);
+
+  /// ダウンロードしたファイル（無ければ null）
+  static Future<Uint8List?> _readDownloaded(String name) async {
+    final dir = downloads;
+    if (dir == null) return null;
+    try {
+      final file = File('${dir.path}/$name');
+      return await file.exists() ? await file.readAsBytes() : null;
+    } on Object {
+      return null;
+    }
   }
 
   /// JSON の文字列を避難所のリストにする
@@ -178,3 +267,6 @@ class ShelterRepository {
       Shelter.fromCompact(row as List<dynamic>, source: source),
   ];
 }
+
+/// 全国版を読んだ結果：（避難所, 出典, データの時点, 作った日）
+typedef NationwideData = (List<Shelter>, String?, String?, String?);

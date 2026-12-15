@@ -49,6 +49,8 @@ dependencies:
   archive: ^4.7.1
   web: ^1.1.2
   flutter_compass: ^0.8.1
+  http: ^1.7.0
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
