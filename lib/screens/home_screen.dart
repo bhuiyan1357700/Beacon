@@ -10,6 +10,7 @@ import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
 import '../services/services.dart';
 import '../services/shelter_finder.dart';
+import '../widgets/app_update_notice.dart';
 import '../widgets/area_pack_offer.dart';
 import '../widgets/beacon_map.dart';
 import 'disaster_select_screen.dart';
@@ -161,6 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   '${_thousands(ShelterRepository.shelters.length)}か所 ・ オフラインOK',
                   style: Mono.text(13, color: Mono.sub),
                 ),
+                const AppUpdateNotice(),
                 const SizedBox(height: 16),
                 // どこの近くの避難所を見るか（現在地・よくいる場所）
                 _PlaceChips(

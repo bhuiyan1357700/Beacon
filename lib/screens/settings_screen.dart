@@ -7,9 +7,11 @@ import '../data/user_profile.dart';
 import '../mono/mono_nav.dart';
 import '../mono/mono_theme.dart';
 import '../mono/mono_widgets.dart';
+import '../services/app_updater.dart';
 import '../services/area_packs.dart';
 import '../services/services.dart';
 import '../services/shelter_updater.dart';
+import '../widgets/app_update_notice.dart';
 import 'area_packs_screen.dart';
 import 'credits_screen.dart';
 import 'places_screen.dart';
@@ -286,6 +288,11 @@ class SettingsScreen extends StatelessWidget {
                 MaterialPageRoute<void>(builder: (_) => const PrepScreen()),
               ),
             ),
+            if (AppUpdater.instance case final updater?) ...[
+              const SizedBox(height: 28),
+              const _SectionLabel('アプリ'),
+              _AppUpdateCard(updater),
+            ],
             const SizedBox(height: 28),
             const _SectionLabel('体験モードについて'),
             MonoCard(
@@ -412,6 +419,61 @@ class _UpdateCardState extends State<_UpdateCard> {
       ),
     );
   }
+}
+
+/// 「アプリの更新を確認」。新しいバージョンがあれば、押すと更新のページを開く
+class _AppUpdateCard extends StatefulWidget {
+  const _AppUpdateCard(this.updater);
+
+  final AppUpdater updater;
+
+  @override
+  State<_AppUpdateCard> createState() => _AppUpdateCardState();
+}
+
+class _AppUpdateCardState extends State<_AppUpdateCard> {
+  bool _busy = false;
+
+  Future<void> _tap() async {
+    final updater = widget.updater;
+    if (updater.available != null) return openAppUpdate(context, updater);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    final result = await updater.check(force: true);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final message = switch (result) {
+      AppUpdateResult.upToDate => 'アプリは最新です',
+      AppUpdateResult.failed => '確かめられませんでした。このまま使えます',
+      AppUpdateResult.available || AppUpdateResult.skipped => null,
+    };
+    if (message != null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.updater,
+    builder: (context, _) {
+      final release = widget.updater.available;
+      return _LinkCard(
+        icon: Icons.system_update_rounded,
+        title: _busy
+            ? '確認しています…'
+            : release == null
+            ? 'アプリの更新を確認'
+            : '新しいバージョン（${release.version}）に更新する',
+        body: [
+          '今のバージョン：${widget.updater.currentVersion}',
+          if (release != null && release.notes.isNotEmpty) release.notes,
+        ].join('\n'),
+        onTap: _busy ? () {} : _tap,
+      );
+    },
+  );
 }
 
 /// 「あなたについて」の答えを1行に（例：65歳以上・ペットと一緒）

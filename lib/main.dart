@@ -4,6 +4,7 @@ import 'dart:io' show Directory;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -16,9 +17,10 @@ import 'data/shelter_repository.dart';
 import 'data/user_profile.dart';
 import 'screens/home_screen.dart';
 import 'screens/startup_screen.dart';
-import 'services/personal_advice.dart';
+import 'services/app_updater.dart';
 import 'services/area_packs.dart';
 import 'services/area_route_service.dart';
+import 'services/personal_advice.dart';
 import 'services/services.dart';
 import 'services/shelter_updater.dart';
 import 'mono/mono_theme.dart';
@@ -88,6 +90,9 @@ Future<void> main() async {
     debugPrint('道のデータがありません。仮のルートを使います');
   }
 
+  // 新しいバージョンのアプリがあるか、サイトで確かめる（1日1回まで。起動は待たせない）
+  await _setUpAppUpdater();
+
   // はじめての起動なら、位置情報をお願いするスタート画面から始める
   final firstLaunch = await FirstLaunch.isFirstLaunch();
 
@@ -100,6 +105,30 @@ const _roadsIndexUrl = String.fromEnvironment(
   'BEACON_ROADS_INDEX',
   defaultValue: AreaPacks.defaultIndexUrl,
 );
+
+/// 新しいバージョンのお知らせ（version.json）の場所。
+/// サイトができたら defaultValue に入れる。空のあいだは、確かめない・何も出さない。
+const _appVersionUrl = String.fromEnvironment(
+  'BEACON_VERSION_URL',
+  defaultValue: '',
+);
+
+Future<void> _setUpAppUpdater() async {
+  if (kIsWeb || _appVersionUrl.isEmpty) return;
+  try {
+    final dir = await getApplicationSupportDirectory();
+    final info = await PackageInfo.fromPlatform();
+    final updater = AppUpdater.instance = AppUpdater(
+      directory: dir,
+      versionUrl: _appVersionUrl,
+      currentVersion: info.version,
+      platform: defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+    );
+    unawaited(updater.check());
+  } on Object catch (e) {
+    debugPrint('アプリの更新を確かめる準備ができませんでした：$e');
+  }
+}
 
 /// エリアパック（市区町村ごとの道のデータ）。Web 版・フォルダが取れないときは null
 Future<AreaPacks?> _areaPacks() async {
