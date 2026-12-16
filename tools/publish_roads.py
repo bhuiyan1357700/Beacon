@@ -74,7 +74,9 @@ def main() -> None:
     if osm is None:
         osm = work / "japan.osm.pbf"
         if not osm.exists():
-            run("curl", "-fL", "--retry", "5", "-o", str(osm), GEOFABRIK)
+            # つながらないときも、少しずつ待って何度かためす（--retry だけでは、接続を断られると1回で終わる）。
+            run("curl", "-fL", "--retry", "8", "--retry-all-errors", "--retry-delay", "30",
+                "--connect-timeout", "30", "-o", str(osm), GEOFABRIK)
 
     # 2. 都道府県ごとに1回で分ける
     config = {
