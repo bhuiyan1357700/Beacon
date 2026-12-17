@@ -5,6 +5,7 @@ GitHub Actions（.github/workflows/roads.yml）が月に1回動かす。
   python tools/publish_roads.py work/ [--prefectures "27 28"] [--no-upload]
 
 1. Geofabrik から日本全体の OSM ファイル（japan-latest.osm.pbf、約2GB）を1回だけ取る
+   （関西だけを作るときは、7分の1の大きさの関西のファイルを使う）
 2. osmium extract で、都道府県ごとのファイルに1回で分ける（範囲は避難所から決める）
 3. 都道府県ごとに tools/build_area_packs.py で市区町村のパックを作る
 4. 都道府県ごとのリリース「roads-27」などに置く（1つのリリースに置けるのは1000個まで）
@@ -28,6 +29,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 from build_area_packs import municipalities  # noqa: E402
 
 GEOFABRIK = "https://download.geofabrik.de/asia/japan-latest.osm.pbf"
+# 関西だけのファイル（約0.4GB）。となりの地方との境目では、県の外の道が少し欠けることがある
+GEOFABRIK_KANSAI = "https://download.geofabrik.de/asia/japan/kansai-latest.osm.pbf"
+KANSAI = {"25", "26", "27", "28", "29", "30"}  # 滋賀・京都・大阪・兵庫・奈良・和歌山
 SHELTERS = Path("assets/data/shelters_japan.json.gz")
 
 
@@ -69,18 +73,22 @@ def main() -> None:
         prefs[p] = [min(b[0], s), min(b[1], w), max(b[2], n), max(b[3], e)]
     print(f"都道府県：{' '.join(sorted(prefs))}")
 
-    # 1. 日本全体
+    # 1. 日本全体（関西だけなら関西のファイル）
     osm = args.osm
     if osm is None:
-        osm = work / "japan.osm.pbf"
+        kansai_only = set(prefs) <= KANSAI
+        osm = work / ("kansai.osm.pbf" if kansai_only else "japan.osm.pbf")
         if not osm.exists():
             # つながらないときも、少しずつ待って何度かためす（--retry だけでは、接続を断られると1回で終わる）。
             run("curl", "-fL", "--retry", "8", "--retry-all-errors", "--retry-delay", "30",
-                "--connect-timeout", "30", "-o", str(osm), GEOFABRIK)
+                "--connect-timeout", "30", "-o", str(osm),
+                GEOFABRIK_KANSAI if kansai_only else GEOFABRIK)
 
     # 2. 都道府県ごとに1回で分ける
+    pref_dir = work / "pref"
+    pref_dir.mkdir(exist_ok=True)  # osmium は出力先のフォルダーを自分では作らない
     config = {
-        "directory": str(work / "pref"),
+        "directory": str(pref_dir),
         "extracts": [
             {"output": f"{p}.osm.pbf", "bbox": [b[1], b[0], b[3], b[2]]}  # 西,南,東,北
             for p, b in sorted(prefs.items())
