@@ -1,3 +1,4 @@
+import '../../models/blocked_area.dart';
 import '../../models/disaster_type.dart';
 import '../../models/evacuation_route.dart';
 import '../../models/geo_point.dart';
@@ -9,6 +10,7 @@ import '../route_steps.dart';
 ///
 /// - おすすめのルート：先に南北に進み、曲がって東西に進む
 /// - 別ルート：先に東西に進み、曲がって南北に進む
+/// - 通れない場所があるとき：別ルートのほうをおすすめにする
 ///
 /// 本物のルート計算ができるまで、画面（地図の線・案内・音声）を作るために使う。
 /// 返す形は本物と同じ。
@@ -23,6 +25,7 @@ class FakeRouteService implements RouteService {
     required GeoPoint from,
     required Shelter to,
     required DisasterType disasterType,
+    List<BlockedArea> blocked = const [],
   }) async {
     if (delay > Duration.zero) await Future<void>.delayed(delay);
     final end = to.location;
@@ -37,6 +40,16 @@ class FakeRouteService implements RouteService {
     final corner = GeoPoint(from.latitude, end.longitude);
     final isStraight =
         corner.distanceTo(from) < 1 || corner.distanceTo(end) < 1;
+    if (blocked.isNotEmpty) {
+      if (isStraight) throw const RouteNotFoundException('通れる道が見つかりません');
+      return RoutePlan(
+        shelter: to,
+        main: buildRoute(
+          _lShape(from, corner, end),
+          warnings: const ['仮のルートです（実際の道とは違います）'],
+        ),
+      );
+    }
     return RoutePlan(
       shelter: to,
       main: main,

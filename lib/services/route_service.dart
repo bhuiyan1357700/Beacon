@@ -1,3 +1,4 @@
+import '../models/blocked_area.dart';
 import '../models/disaster_type.dart';
 import '../models/evacuation_route.dart';
 import '../models/geo_point.dart';
@@ -32,11 +33,13 @@ abstract interface class RouteService {
   /// [from] から [to] までのルート。
   ///
   /// [disasterType] によって避ける場所が変わる（例：津波なら浸水想定区域を避ける）。
+  /// [blocked] の場所は通らない（使う人が「この道は通れない」を押した所）。
   /// 見つからないときは [RouteNotFoundException]。
   /// 道のデータがある範囲の外なら、その一種の [NoRoadDataException]。
   Future<RoutePlan> planRoute({
     required GeoPoint from,
     required Shelter to,
     required DisasterType disasterType,
+    List<BlockedArea> blocked = const [],
   });
 }

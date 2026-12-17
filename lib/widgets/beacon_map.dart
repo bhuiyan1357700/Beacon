@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/geo_point.dart';
+import '../mono/mono_theme.dart';
 import '../theme/app_theme.dart';
 import 'app_icon.dart';
 
@@ -27,6 +28,7 @@ class BeaconMap extends StatefulWidget {
     this.pins = const [],
     this.route = const [],
     this.alternativeRoutes = const [],
+    this.blocked = const [],
     this.routeColor = AppColors.navy,
     this.onLocate,
     this.onTapPoint,
@@ -43,6 +45,9 @@ class BeaconMap extends StatefulWidget {
 
   /// 別ルート（薄い線）
   final List<List<GeoPoint>> alternativeRoutes;
+
+  /// 通れない場所（赤い×）
+  final List<GeoPoint> blocked;
 
   final Color routeColor;
 
@@ -214,6 +219,19 @@ class _BeaconMapState extends State<BeaconMap> {
             ),
             MarkerLayer(
               markers: [
+                for (final b in widget.blocked)
+                  Marker(
+                    point: _ll(b),
+                    width: 32,
+                    height: 32,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.cancel, size: 32, color: Mono.red),
+                    ),
+                  ),
                 for (final pin in widget.pins)
                   Marker(
                     point: _ll(pin),

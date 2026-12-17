@@ -226,6 +226,49 @@ void main() {
       expect(find.text(sampleShelters.first.name), findsNothing);
     });
 
+    testWidgets('「この道は通れない」で別の道になり、取り消すと元に戻る', (tester) async {
+      final speech = SilentSpeechService();
+      Services.speech = speech;
+      addTearDown(Services.useFakes);
+      await pumpScreen(
+        tester,
+        NavigationScreen(match: match, disasterType: DisasterType.earthquake),
+      );
+      expect(find.text('左折'), findsOneWidget);
+      expect(find.text('取り消す'), findsNothing);
+
+      await tester.tap(find.text('この道は通れない'));
+      await tester.pumpAndSettle();
+      // 仮のルート：先に東西へ進む別ルートになるので、曲がる向きが変わる
+      expect(find.text('右折'), findsOneWidget);
+      expect(find.textContaining('通れない道をさけて案内しています'), findsOneWidget);
+      expect(speech.spoken.last, startsWith('通れない道をさけます。'));
+
+      await tester.tap(find.text('取り消す'));
+      await tester.pumpAndSettle();
+      expect(find.text('左折'), findsOneWidget);
+      expect(find.text('取り消す'), findsNothing);
+      expect(find.textContaining('さけて案内'), findsNothing);
+    });
+
+    testWidgets('文字が「最大」の小さな画面でも、通れない道の表示がはみ出さない', (tester) async {
+      // アプリの文字の大きさは、端末の設定と合わせて2倍まで
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpScreen(
+        tester,
+        NavigationScreen(match: match, disasterType: DisasterType.earthquake),
+      );
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pump();
+      await tester.tap(find.text('この道は通れない'));
+      await tester.pumpAndSettle();
+      expect(find.text('取り消す'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('歩いて着くと、案内が読み上げられて到着画面になる', (tester) async {
       final location = FakeLocationService();
       final speech = SilentSpeechService();

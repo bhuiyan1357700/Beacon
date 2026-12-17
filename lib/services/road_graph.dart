@@ -110,7 +110,12 @@ class RoadGraph {
   }
 
   /// [p] にいちばん近い点。[maxMeters] より遠ければ null。
-  int? nearestNode(GeoPoint p, {double maxMeters = 400}) {
+  /// [where] があれば、それが true の点だけから探す。
+  int? nearestNode(
+    GeoPoint p, {
+    double maxMeters = 400,
+    bool Function(GeoPoint node)? where,
+  }) {
     final cx = (p.longitude / _cell).floor();
     final cy = (p.latitude / _cell).floor();
     // 1マスは 90m 以上あるので、必要なだけ外側のマスまで見る
@@ -124,8 +129,9 @@ class RoadGraph {
           final cell = _grid[_key(cx + dx, cy + dy)];
           if (cell == null) continue;
           for (final i in cell) {
-            final d = p.distanceTo(pointOf(i));
-            if (d < bestDist) {
+            final node = pointOf(i);
+            final d = p.distanceTo(node);
+            if (d < bestDist && (where == null || where(node))) {
               bestDist = d;
               best = i;
             }
@@ -143,11 +149,13 @@ class RoadGraph {
 ///
 /// [extraCost] があれば、道 e の長さに掛ける（別ルートを探すとき、おすすめのルートの道を
 /// 少し遠回りに見せるために使う）。
+/// [usable] があれば、点 from から出る道 edge のうち、true のものだけを通る。
 List<int>? shortestPath(
   RoadGraph g,
   int start,
   int goal, {
   double Function(int edge)? extraCost,
+  bool Function(int from, int edge)? usable,
 }) {
   if (start == goal) return [start];
   final n = g.nodeCount;
@@ -172,6 +180,7 @@ List<int>? shortestPath(
     for (var e = g.offsets[u]; e < g.offsets[u + 1]; e++) {
       final v = g.targets[e];
       if (done[v] == 1) continue;
+      if (usable != null && !usable(u, e)) continue;
       var w = g.lengthsDm[e] / 10;
       if (extraCost != null) w *= extraCost(e);
       final nd = du + w;

@@ -12,10 +12,12 @@
 //   いちばん近い避難所が変わったら、ここの名前も直す。
 
 import 'package:beacon/data/shelter_repository.dart';
+import 'package:beacon/models/blocked_area.dart';
 import 'package:beacon/models/disaster_type.dart';
 import 'package:beacon/screens/disaster_select_screen.dart';
 import 'package:beacon/screens/home_screen.dart';
 import 'package:beacon/screens/navigation_screen.dart';
+import 'package:beacon/services/polyline.dart';
 import 'package:beacon/services/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,6 +179,39 @@ void main() {
       expect(find.textContaining('残り '), findsOneWidget);
       expect(find.text('m先'), findsOneWidget);
       expect(speech.spoken, isNotEmpty);
+    });
+
+    test('本物の道でも、通れない場所をさけたルートになる', () async {
+      final shelter = ShelterRepository.shelters.firstWhere(
+        (s) => s.name.contains('東遊園地'),
+      );
+      Future<RoutePlan> plan(List<BlockedArea> blocked) => roads.planRoute(
+        from: demoLocation,
+        to: shelter,
+        disasterType: DisasterType.earthquake,
+        blocked: blocked,
+      );
+      // 行き先まで、約100m ごとに どこがふさがっていても回り道できる
+      final normal = (await plan(const [])).main;
+      final line = Polyline(normal.points);
+      for (var d = 30.0; d < line.lengthMeters - 60; d += 100) {
+        final area = BlockedArea(line.pointAt(d), 20);
+        final detour = (await plan([area])).main;
+        // 線をなめらかにする分（約10m）だけは、ふちにかかってもよい
+        final core = BlockedArea(area.center, 8);
+        for (var i = 0; i + 1 < detour.points.length; i++) {
+          expect(
+            core.crosses(detour.points[i], detour.points[i + 1]),
+            isFalse,
+            reason: '$d m 先をふさいだとき',
+          );
+        }
+        // ignore: avoid_print
+        print(
+          '${d.round()}m 先：${normal.distanceMeters.round()} → '
+          '${detour.distanceMeters.round()}m',
+        );
+      }
     });
   });
 }

@@ -83,6 +83,13 @@ class GuidanceSession {
   Stream<GuidanceUpdate> follow(Stream<GeoPoint> positions) =>
       positions.map(update);
 
+  /// ルートの残りの距離（メートル）
+  double get remainingMeters =>
+      (_line.lengthMeters - _progress).clamp(0.0, double.infinity);
+
+  /// 今の場所から、ルートに沿って [meters] 先の点
+  GeoPoint pointAhead(double meters) => _line.pointAt(_progress + meters);
+
   /// 新しい現在地で案内を更新する
   GuidanceUpdate update(GeoPoint position) {
     final projected = _line.project(position);

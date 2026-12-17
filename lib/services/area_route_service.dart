@@ -1,3 +1,4 @@
+import '../models/blocked_area.dart';
 import '../models/disaster_type.dart';
 import '../models/evacuation_route.dart';
 import '../models/geo_point.dart';
@@ -35,6 +36,7 @@ class AreaRouteService implements RouteService {
     required GeoPoint from,
     required Shelter to,
     required DisasterType disasterType,
+    List<BlockedArea> blocked = const [],
   }) async {
     if (builtIn case final kobe?) {
       try {
@@ -42,6 +44,7 @@ class AreaRouteService implements RouteService {
           from: from,
           to: to,
           disasterType: disasterType,
+          blocked: blocked,
         );
       } on NoRoadDataException {
         // 神戸市の外 → エリアパックで
@@ -54,7 +57,12 @@ class AreaRouteService implements RouteService {
       throw const NoRoadDataException('この地域の道のデータが入っていません');
     }
     final service = await _service(pack.code);
-    return service.planRoute(from: from, to: to, disasterType: disasterType);
+    return service.planRoute(
+      from: from,
+      to: to,
+      disasterType: disasterType,
+      blocked: blocked,
+    );
   }
 
   Future<OfflineRouteService> _service(String code) {

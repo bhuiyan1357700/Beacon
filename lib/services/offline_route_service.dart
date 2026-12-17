@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 
+import '../models/blocked_area.dart';
 import '../models/disaster_type.dart';
 import '../models/evacuation_route.dart';
 import '../models/geo_point.dart';
@@ -22,6 +23,7 @@ import 'route_steps.dart';
 /// - 出発地と避難所を、いちばん近い道に合わせる（離れすぎていたら見つからない扱い）
 /// - 探すのは別の処理（Isolate）で行い、画面が止まらないようにする
 /// - 道の細かい曲がりで「曲がります」と言わないよう、線を少しなめらかにしてから案内を作る
+/// - 通れない場所（使う人が知らせた所）にかかる道は、無いものとして探す
 /// - 別ルート：おすすめのルートの道を遠回りに見せて、もう一度探す（ちがう道になったときだけ出す）
 ///
 /// ※ 今は災害の種類で道を変えていない（例：津波なら海側を避ける、は今後）。
@@ -63,27 +65,38 @@ class OfflineRouteService implements RouteService {
     required GeoPoint from,
     required Shelter to,
     required DisasterType disasterType,
+    List<BlockedArea> blocked = const [],
   }) async {
     final end = to.location;
     if (from.distanceTo(end) < 1) {
       throw const RouteNotFoundException('出発地と避難所が同じ場所です');
     }
-    final start = graph.nearestNode(from, maxMeters: maxSnapMeters);
-    if (start == null) {
+    if (graph.nearestNode(from, maxMeters: maxSnapMeters) == null) {
       throw const NoRoadDataException('近くに道のデータがありません（道のデータは神戸市だけです）');
     }
-    final goal = graph.nearestNode(end, maxMeters: maxSnapMeters);
-    if (goal == null) {
+    if (graph.nearestNode(end, maxMeters: maxSnapMeters) == null) {
       throw const NoRoadDataException('避難所の近くに道のデータがありません');
+    }
+
+    final start = _startNode(from, blocked);
+    final goal = graph.nearestNode(
+      end,
+      maxMeters: maxSnapMeters,
+      where: (n) => !blocked.any((b) => b.contains(n)),
+    );
+    if (start == null || goal == null) {
+      throw const RouteNotFoundException('通れる道が見つかりません');
     }
 
     // 探すのは別の処理で（画面が止まらないように）。道の数字の並びだけを渡す
     final arrays = _Arrays.of(graph);
     final (main, alternative) = await _background(
-      () => _search(arrays, start, goal),
+      () => _search(arrays, start, goal, blocked),
     );
     if (main == null) {
-      throw const RouteNotFoundException('避難所までつながる道が見つかりません');
+      throw RouteNotFoundException(
+        blocked.isEmpty ? '避難所までつながる道が見つかりません' : '通れる道が見つかりません',
+      );
     }
 
     final warnings = <String>[
@@ -105,6 +118,19 @@ class OfflineRouteService implements RouteService {
       if (alternative != null) toRoute(alternative),
     ];
     return RoutePlan(shelter: to, main: mainRoute, alternatives: alternatives);
+  }
+
+  /// 出発する道の点。通れない場所の中や、その向こう側の点からは始めない
+  int? _startNode(GeoPoint from, List<BlockedArea> blocked) {
+    // 今いる所をふくむ範囲は、そこから出るしかないので「向こう側」の判定には使わない
+    final around = blocked.where((b) => !b.contains(from)).toList();
+    return graph.nearestNode(
+      from,
+      maxMeters: maxSnapMeters,
+      where: (n) =>
+          !blocked.any((b) => b.contains(n)) &&
+          !around.any((b) => b.crosses(from, n)),
+    );
   }
 
   /// 重なった点を消し、細かい曲がりをならす
@@ -242,7 +268,12 @@ class _Arrays {
 }
 
 /// おすすめのルートと、別ルート（ちがう道のときだけ）
-(List<int>?, List<int>?) _search(_Arrays a, int start, int goal) {
+(List<int>?, List<int>?) _search(
+  _Arrays a,
+  int start,
+  int goal,
+  List<BlockedArea> blocked,
+) {
   final g = RoadGraph(
     latE7: a.lat,
     lngE7: a.lng,
@@ -251,7 +282,15 @@ class _Arrays {
     lengthsDm: a.lengths,
     withIndex: false,
   );
-  final main = shortestPath(g, start, goal);
+  // 通れない場所にかからない道か
+  bool open(int u, int e) =>
+      !blocked.any((b) => b.crosses(g.pointOf(u), g.pointOf(g.targets[e])));
+  final main = shortestPath(
+    g,
+    start,
+    goal,
+    usable: blocked.isEmpty ? null : open,
+  );
   if (main == null || main.length < 3) return (main, null);
 
   // おすすめのルートの道を 3倍の長さに見せて、もう一度探す
@@ -267,6 +306,7 @@ class _Arrays {
     start,
     goal,
     extraCost: (e) => used.contains(e) ? 3.0 : 1.0,
+    usable: blocked.isEmpty ? null : open,
   );
   if (alt == null) return (main, null);
 

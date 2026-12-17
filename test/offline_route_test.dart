@@ -6,6 +6,7 @@ import 'dart:io' show gzip;
 import 'dart:typed_data';
 
 import 'package:beacon/data/sample_shelters.dart';
+import 'package:beacon/models/blocked_area.dart';
 import 'package:beacon/models/disaster_type.dart';
 import 'package:beacon/models/evacuation_route.dart';
 import 'package:beacon/models/geo_point.dart';
@@ -156,6 +157,79 @@ void main() {
         disasterType: DisasterType.earthquake,
       );
       expect(plan.alternatives, hasLength(1));
+    });
+
+    test('通れない場所があれば、そこを通らないルートになる', () async {
+      final g = grid(5);
+      // 1本道を まっすぐ東へ（点0→4）。はじめの区間のまん中が通れない
+      final from = g.pointOf(0);
+      final to = shelterAt(g.pointOf(4));
+      final area = BlockedArea(from.lerp(g.pointOf(1), 0.4), 20);
+      Future<RoutePlan> plan(List<BlockedArea> blocked) =>
+          OfflineRouteService(g).planRoute(
+            from: from,
+            to: to,
+            disasterType: DisasterType.earthquake,
+            blocked: blocked,
+          );
+      bool crosses(EvacuationRoute r) => [
+        for (var i = 0; i + 1 < r.points.length; i++)
+          area.crosses(r.points[i], r.points[i + 1]),
+      ].contains(true);
+
+      final normal = await plan(const []);
+      expect(crosses(normal.main), isTrue);
+      final detour = await plan([area]);
+      expect(crosses(detour.main), isFalse);
+      for (final alt in detour.alternatives) {
+        expect(crosses(alt), isFalse);
+      }
+      // 1つ上の道へ回るので、約200m 長い
+      expect(
+        detour.main.distanceMeters - normal.main.distanceMeters,
+        closeTo(200, 20),
+      );
+    });
+
+    test('いちばん近い点が通れない場所の向こう側なら、手前の点から始める', () async {
+      final g = grid(5);
+      // 点0と1の間、1に近い所にいて、すぐ先（1の手前）が通れない
+      final from = g.pointOf(0).lerp(g.pointOf(1), 0.6);
+      final area = BlockedArea(g.pointOf(0).lerp(g.pointOf(1), 0.85), 10);
+      final plan = await OfflineRouteService(g).planRoute(
+        from: from,
+        to: shelterAt(g.pointOf(4)),
+        disasterType: DisasterType.earthquake,
+        blocked: [area],
+      );
+      for (var i = 0; i + 1 < plan.main.points.length; i++) {
+        expect(
+          area.crosses(plan.main.points[i], plan.main.points[i + 1]),
+          isFalse,
+        );
+      }
+    });
+
+    test('通れる道が無ければ RouteNotFoundException（データが無いとは言わない）', () async {
+      final g = grid(3);
+      await expectLater(
+        OfflineRouteService(g).planRoute(
+          from: g.pointOf(0),
+          to: shelterAt(g.pointOf(8)),
+          disasterType: DisasterType.earthquake,
+          // 出発地から出る道を、両方ふさぐ
+          blocked: [
+            BlockedArea(g.pointOf(0).lerp(g.pointOf(1), 0.5), 20),
+            BlockedArea(g.pointOf(0).lerp(g.pointOf(3), 0.5), 20),
+          ],
+        ),
+        throwsA(
+          allOf(
+            isA<RouteNotFoundException>(),
+            isNot(isA<NoRoadDataException>()),
+          ),
+        ),
+      );
     });
 
     test('道から遠い場所では「道のデータが無い」（ナビはコンパスの案内になる）', () async {

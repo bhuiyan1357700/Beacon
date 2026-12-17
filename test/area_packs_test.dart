@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:beacon/models/blocked_area.dart';
 import 'package:beacon/models/disaster_type.dart';
 import 'package:beacon/models/shelter.dart';
 import 'package:beacon/screens/navigation_screen.dart';
@@ -72,6 +73,7 @@ class _NoRoads implements RouteService {
     required GeoPoint from,
     required Shelter to,
     required DisasterType disasterType,
+    List<BlockedArea> blocked = const [],
   }) => throw const NoRoadDataException('神戸市の外');
 }
 
