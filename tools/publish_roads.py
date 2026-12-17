@@ -28,9 +28,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from build_area_packs import municipalities  # noqa: E402
 
-GEOFABRIK = "https://download.geofabrik.de/asia/japan-latest.osm.pbf"
+# 地図のファイルの置き場所。上から順にためす（Geofabrik は GitHub からの接続を断ることがあるので、
+# だめなら OpenStreetMap フランスが配っている同じ地域のファイルを使う）
+JAPAN_URLS = [
+    "https://download.geofabrik.de/asia/japan-latest.osm.pbf",
+    "https://download.openstreetmap.fr/extracts/asia/japan-latest.osm.pbf",
+]
 # 関西だけのファイル（約0.4GB）。となりの地方との境目では、県の外の道が少し欠けることがある
-GEOFABRIK_KANSAI = "https://download.geofabrik.de/asia/japan/kansai-latest.osm.pbf"
+KANSAI_URLS = [
+    "https://download.geofabrik.de/asia/japan/kansai-latest.osm.pbf",
+    "https://download.openstreetmap.fr/extracts/asia/japan/kansai-latest.osm.pbf",
+]
 KANSAI = {"25", "26", "27", "28", "29", "30"}  # 滋賀・京都・大阪・兵庫・奈良・和歌山
 SHELTERS = Path("assets/data/shelters_japan.json.gz")
 
@@ -38,6 +46,20 @@ SHELTERS = Path("assets/data/shelters_japan.json.gz")
 def run(*cmd: str, check: bool = True) -> subprocess.CompletedProcess:
     print("$", " ".join(cmd), flush=True)
     return subprocess.run(cmd, check=check, text=True, capture_output=not check)
+
+
+def download(urls: list[str], to: Path) -> None:
+    """[urls] を上から順にためして、取れたものを [to] に置く"""
+    for url in urls:
+        # つながらないときも、少しずつ待って何度かためす（--retry だけでは、接続を断られると1回で終わる）
+        got = subprocess.run(["curl", "-fL", "--retry", "3", "--retry-all-errors",
+                              "--retry-delay", "20", "--connect-timeout", "30",
+                              "-o", str(to), url])
+        if got.returncode == 0:
+            print(f"地図のファイル：{url}", flush=True)
+            return
+        print(f"取れませんでした（curl {got.returncode}）：{url}", flush=True)
+    sys.exit("地図のファイルをどこからも取れませんでした")
 
 
 def repo() -> str:
@@ -79,10 +101,7 @@ def main() -> None:
         kansai_only = set(prefs) <= KANSAI
         osm = work / ("kansai.osm.pbf" if kansai_only else "japan.osm.pbf")
         if not osm.exists():
-            # つながらないときも、少しずつ待って何度かためす（--retry だけでは、接続を断られると1回で終わる）。
-            run("curl", "-fL", "--retry", "8", "--retry-all-errors", "--retry-delay", "30",
-                "--connect-timeout", "30", "-o", str(osm),
-                GEOFABRIK_KANSAI if kansai_only else GEOFABRIK)
+            download(KANSAI_URLS if kansai_only else JAPAN_URLS, osm)
 
     # 2. 都道府県ごとに1回で分ける
     pref_dir = work / "pref"
